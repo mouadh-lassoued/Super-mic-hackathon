@@ -32,9 +32,6 @@ server:
         http-only: true
         same-site: lax
         secure: ${COOKIE_SECURE:false}
-  error:
-    include-message: never
-    include-stacktrace: never
 
 management:
   endpoints:
