@@ -217,6 +217,7 @@ The session ID in the path is the `participant_sessions.id` UUID, scoped to `{te
 | GET | `/api/v1/admin/teams` | Admin | Search/list teams with pagination |
 | GET | `/api/v1/admin/teams/{teamId}` | Admin | Team details, members, access, active session count |
 | PATCH | `/api/v1/admin/teams/{teamId}` | Admin | Rename the team |
+| DELETE | `/api/v1/admin/teams/{teamId}` | Admin + CSRF | Permanently delete a team and all related data |
 | POST | `/api/v1/admin/teams/{teamId}/members` | Admin | Add member (max 5) |
 | PATCH | `/api/v1/admin/teams/{teamId}/members/{memberId}` | Admin | Edit member |
 | DELETE | `/api/v1/admin/teams/{teamId}/members/{memberId}` | Admin | Remove member (min 3; no exception) |
@@ -252,6 +253,8 @@ Member add/edit accepts `fullName`, `email`, and optional `university`:
 ```
 
 The backend trims names, lowercases emails, and treats blank `university` as `null`. Member emails remain globally unique case-insensitively. Adding a sixth member returns `409 TEAM_MEMBER_LIMIT_REACHED`; removing a member when three remain returns `409 TEAM_MEMBER_MINIMUM_REQUIRED`. Member additions and edits do not issue or resend the team verification code. Team/member mutations lock the team row and write audit records in the same transaction.
+
+`DELETE /api/v1/admin/teams/{teamId}` returns `204` and permanently deletes the team under a row lock: members, phase access, participant sessions, email deliveries, scores, and **all submissions with their files, links, and reviews**. Stored files are deleted best-effort before the database rows; cleanup failures are counted in the audit metadata (`storageCleanupFailures`) and do not block deletion. A `TEAM_DELETED` audit record captures a snapshot (name, members, phase states, submission count) in the same transaction. Unknown teams return `404 TEAM_NOT_FOUND`. The admin UI requires an explicit confirmation dialog stating the team name and consequences. Participant sessions of a deleted team stop authenticating immediately.
 
 ## Phase access
 
@@ -398,4 +401,4 @@ Response:
 |---|---|---|---|
 | GET | `/api/v1/admin/audit-logs` | Admin | Read the audit trail (all admins have equal access) |
 
-Optional filters: `action` (e.g. `TEAM_UPDATED`, `MEMBER_ADDED`, `MEMBER_UPDATED`, `MEMBER_REMOVED`, `PHASE_UNLOCKED`, `PHASE_LOCKED`, `PHASE_BULK_UNLOCKED`, `SUBMISSION_APPROVED`, `SUBMISSION_REJECTED`, `SCORE_ENTERED`, `SCORE_UPDATED`), `entityType`, `entityId`, `actorAdminId`; plus `page`/`size` (default `20`, max `100`). Ordered by newest first. Items contain `id`, `actorAdminId`, `action`, `entityType`, `entityId`, `oldValue`, `newValue`, `metadata` (parsed JSON objects or `null`), and `createdAt`. Audit records never contain verification codes, session tokens, passwords, or file contents.
+Optional filters: `action` (e.g. `TEAM_UPDATED`, `TEAM_DELETED`, `MEMBER_ADDED`, `MEMBER_UPDATED`, `MEMBER_REMOVED`, `PHASE_UNLOCKED`, `PHASE_LOCKED`, `PHASE_BULK_UNLOCKED`, `SUBMISSION_APPROVED`, `SUBMISSION_REJECTED`, `SCORE_ENTERED`, `SCORE_UPDATED`), `entityType`, `entityId`, `actorAdminId`; plus `page`/`size` (default `20`, max `100`). Ordered by newest first. Items contain `id`, `actorAdminId`, `action`, `entityType`, `entityId`, `oldValue`, `newValue`, `metadata` (parsed JSON objects or `null`), and `createdAt`. Audit records never contain verification codes, session tokens, passwords, or file contents.

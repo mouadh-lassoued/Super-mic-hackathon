@@ -1,10 +1,94 @@
 :root {
+  color-scheme: light;
+  --bg: #f6f7fb;
+  --fg: #1f2430;
+  --card-bg: #ffffff;
+  --card-border: #e3e6ef;
+  --shadow: 0 1px 3px rgb(16 24 40 / 6%);
+  --muted: #6b7280;
+  --hint: #4b5563;
+  --label: #374151;
+  --input-bg: #ffffff;
+  --input-border: #cbd2e1;
+  --input-focus-ring: #d32f2f33;
+  --accent: #d32f2f;
+  --accent-hover: #b71c1c;
+  --accent-fg: #ffffff;
+  --btn-secondary-bg: #ffffff;
+  --btn-secondary-border: #cbd2e1;
+  --btn-secondary-fg: #374151;
+  --btn-secondary-hover: #f3f4f8;
+  --danger-fg: #b91c1c;
+  --danger-border: #f5c6c2;
+  --banner-error-bg: #fdecea;
+  --banner-error-fg: #b91c1c;
+  --banner-error-border: #f5c6c2;
+  --banner-success-bg: #e8f5e9;
+  --banner-success-fg: #1b5e20;
+  --banner-success-border: #c8e6c9;
+  --banner-locked-bg: #fff8e1;
+  --banner-locked-fg: #7a5b00;
+  --banner-locked-border: #f0e0a0;
+  --badge-pending-bg: #fff8e1;
+  --badge-pending-fg: #7a5b00;
+  --badge-approved-bg: #e8f5e9;
+  --badge-approved-fg: #1b5e20;
+  --badge-rejected-bg: #fdecea;
+  --badge-rejected-fg: #b91c1c;
+  --table-head-bg: #f8f9fc;
+  --table-head-fg: #4b5563;
+  --table-border: #eef0f6;
+  --backdrop: rgb(15 23 42 / 45%);
+
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  color: #1f2430;
-  background: #f6f7fb;
+  color: var(--fg);
+  background: var(--bg);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #12141c;
+  --fg: #e8eaf2;
+  --card-bg: #1b1e2a;
+  --card-border: #2c3040;
+  --shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  --muted: #9aa1b5;
+  --hint: #b6bccd;
+  --label: #dfe3ee;
+  --input-bg: #12141c;
+  --input-border: #3a3f52;
+  --input-focus-ring: #ff6b5e40;
+  --accent: #ff6b5e;
+  --accent-hover: #ff8579;
+  --accent-fg: #2b1512;
+  --btn-secondary-bg: #1b1e2a;
+  --btn-secondary-border: #3a3f52;
+  --btn-secondary-fg: #dfe3ee;
+  --btn-secondary-hover: #262a3a;
+  --danger-fg: #ff9d94;
+  --danger-border: #5c2b28;
+  --banner-error-bg: #3a1f1f;
+  --banner-error-fg: #ff9d94;
+  --banner-error-border: #5c2b28;
+  --banner-success-bg: #1d3324;
+  --banner-success-fg: #9fd8a8;
+  --banner-success-border: #2c4a33;
+  --banner-locked-bg: #3a3113;
+  --banner-locked-fg: #e5c76b;
+  --banner-locked-border: #57491d;
+  --badge-pending-bg: #3a3113;
+  --badge-pending-fg: #e5c76b;
+  --badge-approved-bg: #1d3324;
+  --badge-approved-fg: #9fd8a8;
+  --badge-rejected-bg: #3a1f1f;
+  --badge-rejected-fg: #ff9d94;
+  --table-head-bg: #232736;
+  --table-head-fg: #b6bccd;
+  --table-border: #262a3a;
+  --backdrop: rgb(0 0 0 / 60%);
 }
 
 * {

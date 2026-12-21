@@ -159,8 +159,11 @@ Frontend checks (run independently per app):
 ```bash
 cd registration   # or participant, admin
 npm run lint
+npm run test
 npm run build
 ```
+
+Frontend tests use vitest + Testing Library (jsdom) and mock the API layer; they do not require the backend or Docker.
 
 Docker Compose configuration validation:
 
@@ -185,6 +188,7 @@ docker compose config
 | `admin/` | `npm run dev` | Start admin frontend on port 5175 |
 | `admin/` | `npm run build` | Type-check and build admin frontend |
 | Any frontend | `npm run lint` | Run oxlint |
+| Any frontend | `npm run test` | Run vitest component/unit tests |
 | Any frontend | `npm run preview` | Preview the production build |
 
 ## Documentation
@@ -200,11 +204,14 @@ docker compose config
 - [`docs/milestone-4-admin-management.md`](docs/milestone-4-admin-management.md) — Milestone 4 implementation record
 - [`docs/milestone-5-submissions.md`](docs/milestone-5-submissions.md) — Milestone 5 implementation record
 - [`docs/milestone-6-scoring-dashboard.md`](docs/milestone-6-scoring-dashboard.md) — Milestone 6 implementation record
+- [`docs/milestone-7-frontend-integration.md`](docs/milestone-7-frontend-integration.md) — Milestone 7 implementation record
+- [`docs/milestone-7b-team-deletion.md`](docs/milestone-7b-team-deletion.md) — Milestone 7b implementation record (admin team deletion)
+- [`docs/milestone-7c-dark-mode.md`](docs/milestone-7c-dark-mode.md) — Milestone 7c implementation record (dark mode)
 - [`docs/requirements/`](docs/requirements/) — product requirements and open decisions
 
 ## Current scope
 
-Milestones 1–6 provide the project foundation, registration workflow, authentication, admin team/phase management, phase submissions with review, scoring, and dashboard aggregates:
+Milestones 1–7 provide the full backend plus the three functional frontends:
 
 - Spring Boot backend with PostgreSQL/Flyway migrations for the full core domain schema, health endpoint, CORS, security baseline, and centralized error handling.
 - Public team registration (`POST /api/v1/registration/teams`) with 3–5 member validation, unique team names and member emails, transactional inserts, and team phase-access initialization.
@@ -213,14 +220,14 @@ Milestones 1–6 provide the project foundation, registration workflow, authenti
 - Admin login/logout/me backed by Spring Security and Spring Session JDBC, BCrypt password hashing, optional environment-based admin bootstrap, CSRF cookie tokens, and rate limiting.
 - Participant six-digit code verification issuing independent, revocable, device-scoped `HttpOnly` cookie sessions; only SHA-256 token hashes are stored in `participant_sessions`.
 - Multiple simultaneous participant sessions per team, participant logout, admin session listing/revocation scoped by team, and authorization boundary tests.
-- Admin team list/search/detail/rename and member add/edit/remove with 3–5 enforcement, row-locked concurrent edits, and audit logging.
+- Admin team list/search/detail/rename, permanent team deletion (full cascade incl. submissions and stored files, confirmation dialog, `TEAM_DELETED` audit snapshot), and member add/edit/remove with 3–5 enforcement, row-locked concurrent edits, and audit logging.
 - Admin phase metadata, per-team phase lock/unlock with arbitrary unlock order, immutable `REGISTER`, and bulk unlock for selected or all teams with expected-count validation and atomic audit records.
 - Participant phase submissions (multipart PDF upload; Phase 2 adds five named links) with phase-lock enforcement, versioning, resubmission-only-after-permitted-rejection rules, and backend file validation (extension, content type, magic bytes, size).
 - Storage adapter with local-filesystem implementation (default for development/tests) and Supabase Storage implementation activated by environment configuration; authorized downloads via provider-signed URLs or one-time local token URLs.
 - Admin submission listing/filtering, detail with full version/review history, approve/reject with rejection notes and explicit resubmission permission, and audit records; participant state includes latest submission status and review feedback.
 - Phase scoring with 20/20/60 validation, evaluator attribution, `SCORE_ENTERED`/`SCORE_UPDATED` audit records, unscored representation, and totals out of 100 marked incomplete until all phases are scored; scores are independent of approval and phase access.
 - Admin dashboard aggregates (teams, members, phase access, submission states, scoring progress, active sessions) with ETag/If-None-Match support for polling, plus an admin-readable audit log API with filters.
-- Three independently buildable React/TypeScript frontends with minimal placeholder homepages and configurable API base URLs.
+- Three functional React/TypeScript frontends with light/dark themes (persisted toggle, system-preference default): registration form with 3–5 member validation and success/error states; participant integration shell (code verification, backend-driven room access, submissions with review feedback, ~10s polling) with a documented seam for the 3D team; admin dashboard (ETag polling, team/member/phase management, team deletion with confirmation, bulk unlock confirmation, session revocation, submission review, scoring, audit log viewer).
 - Local PostgreSQL Compose service and project documentation.
 
-Frontend integration and deployment hardening are not implemented yet. Pitch Deck format (currently PDF-only) and the 20 MB upload cap are documented, reversible assumptions pending product confirmation; participant session lifetime defaults, code regeneration/resend policy, file retention, score finalization policy, and admin session revocation UI remain configurable or pending.
+Deployment hardening (M8) is not implemented yet, and the participant 3D-world integration contract is still to be defined. Pitch Deck format (currently PDF-only) and the 20 MB upload cap are documented, reversible assumptions pending product confirmation; participant session lifetime defaults, code regeneration/resend policy, file retention, and score finalization policy remain configurable or pending.

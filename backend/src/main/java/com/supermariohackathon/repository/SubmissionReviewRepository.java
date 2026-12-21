@@ -14,4 +14,6 @@ public interface SubmissionReviewRepository extends JpaRepository<SubmissionRevi
     List<SubmissionReview> findBySubmissionIdIn(Collection<UUID> submissionIds);
 
     long countByResubmissionAllowedTrue();
+
+    void deleteBySubmissionIdIn(Collection<UUID> submissionIds);
 }

@@ -14,4 +14,6 @@ public interface SubmissionFileRepository extends JpaRepository<SubmissionFile, 
     List<SubmissionFile> findBySubmissionIdIn(Collection<UUID> submissionIds);
 
     Optional<SubmissionFile> findByIdAndSubmissionId(UUID id, UUID submissionId);
+
+    void deleteBySubmissionIdIn(Collection<UUID> submissionIds);
 }

@@ -32,6 +32,7 @@ Three independent React applications communicate with one shared Spring Boot RES
 - Frontends communicate only with the Spring Boot REST API using the base URL from `VITE_API_BASE_URL`.
 - React applications never connect directly to PostgreSQL, never contain a Supabase service-role key, and never call Resend directly.
 - Frontend visibility is not an authorization mechanism. The backend enforces every business rule and access decision.
+- Since Milestone 7 all three apps are functional (registration form, participant integration shell, admin dashboard). Each has a per-app API layer with cookie credentials, Problem Details error handling, and CSRF tokens; no shared runtime package. The participant app exposes `src/integration.ts` as the seam for the 3D team's presentation layer.
 
 ## Backend structure
 

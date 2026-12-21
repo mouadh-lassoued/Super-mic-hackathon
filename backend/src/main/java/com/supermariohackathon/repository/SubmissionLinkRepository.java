@@ -11,4 +11,6 @@ public interface SubmissionLinkRepository extends JpaRepository<SubmissionLink, 
     List<SubmissionLink> findBySubmissionId(UUID submissionId);
 
     List<SubmissionLink> findBySubmissionIdIn(Collection<UUID> submissionIds);
+
+    void deleteBySubmissionIdIn(Collection<UUID> submissionIds);
 }

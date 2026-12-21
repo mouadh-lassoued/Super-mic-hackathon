@@ -61,7 +61,7 @@ Security is a core requirement. React visibility is never treated as authorizati
 
 Sensitive administrative actions are appended to `audit_logs` in the same transaction as the change:
 
-- Team rename and member add/edit/remove.
+- Team rename, team deletion (snapshot of members, phase states, submission count), and member add/edit/remove.
 - Individual phase lock/unlock.
 - Bulk phase unlock (phase, requested scope, affected count, and per-team unlock entries).
 - Submission approval/rejection and resubmission permission changes.

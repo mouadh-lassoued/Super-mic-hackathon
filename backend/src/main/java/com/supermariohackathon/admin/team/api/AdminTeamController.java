@@ -48,6 +48,14 @@ public class AdminTeamController {
         return teamService.updateTeam(teamId, request, principal);
     }
 
+    @DeleteMapping("/{teamId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTeam(
+            @PathVariable UUID teamId,
+            @AuthenticationPrincipal AdminPrincipal principal) {
+        teamService.deleteTeam(teamId, principal);
+    }
+
     @PostMapping("/{teamId}/members")
     @ResponseStatus(HttpStatus.CREATED)
     public AdminTeamMemberResponse addMember(

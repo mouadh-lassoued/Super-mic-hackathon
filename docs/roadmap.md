@@ -84,14 +84,17 @@ Tests: score bounds, separation from approval, totals, dashboard counts, ETag 30
 
 Implementation record: [Milestone 6 — Scoring, dashboard, and audit log access](milestone-6-scoring-dashboard.md).
 
-## M7 — Frontend integration
+## M7 — Frontend integration (complete)
 
 Deliverables:
 
-- Registration UI, participant integration adapter for the 3D team, admin dashboard UI.
-- Loading/error/success states and phase visibility based on backend state.
+- Registration UI, participant integration shell + documented adapter seam for the 3D team (contract still to be defined by the owner), admin dashboard UI.
+- Loading/error/success states and phase visibility based on backend state; dashboard ETag polling (~5s) and participant state polling (~10s + focus).
+- Bulk unlock confirmation dialog with phase + affected locked-team count and mismatch recovery.
 
-Tests: component tests where valuable and end-to-end journeys across the three apps.
+Tests: vitest + Testing Library component/unit tests per app (37 total) and manual end-to-end journeys across the three apps.
+
+Implementation record: [Milestone 7 — Frontend integration](milestone-7-frontend-integration.md).
 
 ## M8 — Hardening and deployment
 

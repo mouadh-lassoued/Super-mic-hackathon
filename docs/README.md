@@ -13,6 +13,9 @@ This directory contains the approved architecture and implementation guidance fo
 - [Milestone 4 — Admin team and phase management](milestone-4-admin-management.md)
 - [Milestone 5 — Submissions, storage, and review](milestone-5-submissions.md)
 - [Milestone 6 — Scoring, dashboard, and audit log access](milestone-6-scoring-dashboard.md)
+- [Milestone 7 — Frontend integration](milestone-7-frontend-integration.md)
+- [Milestone 7b — Admin team deletion](milestone-7b-team-deletion.md)
+- [Milestone 7c — Dark mode](milestone-7c-dark-mode.md)
 - [Requirements](requirements/README.md) — original product requirements, context, and open decisions
 
-Milestones 1–6 implement the project foundation, core schema, team registration and email delivery, admin/participant authentication with persistent sessions, admin team/member and phase-access management, phase submissions with file storage, versioning, and admin review, scoring with dashboard aggregates, and an admin-readable audit trail. Frontend integration and deployment hardening are planned but not yet implemented.
+Milestones 1–7 implement the full backend (registration, authentication, team/phase management, submissions, review, scoring, dashboard, audit access) and the three functional frontends (registration form, participant integration shell, admin dashboard). Deployment hardening (M8) and the participant 3D-world integration contract remain.
