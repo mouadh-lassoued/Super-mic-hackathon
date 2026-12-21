@@ -25,4 +25,8 @@ public interface ParticipantSessionRepository extends JpaRepository<ParticipantS
     @Query("select s.teamId, count(s) from ParticipantSession s where s.teamId in :teamIds "
             + "and s.revokedAt is null and (s.expiresAt is null or s.expiresAt > :now) group by s.teamId")
     List<Object[]> countActiveByTeamIds(@Param("teamIds") Collection<UUID> teamIds, @Param("now") Instant now);
+
+    @Query("select count(s) from ParticipantSession s "
+            + "where s.revokedAt is null and (s.expiresAt is null or s.expiresAt > :now)")
+    long countActive(@Param("now") Instant now);
 }

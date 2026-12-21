@@ -64,7 +64,10 @@ Backend environment variables:
 - `ADMIN_LOGIN_MAX_ATTEMPTS`, `ADMIN_LOGIN_RATE_LIMIT_WINDOW`, `PARTICIPANT_VERIFY_MAX_ATTEMPTS`, `PARTICIPANT_VERIFY_RATE_LIMIT_WINDOW` — failed-attempt rate limits for admin login and participant code verification.
 - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_BASE_URL` — Resend transactional email configuration.
 - `EMAIL_AUTO_DISPATCH`, `EMAIL_SCHEDULER_ENABLED`, `EMAIL_DISPATCH_INTERVAL_MS`, `EMAIL_MAX_ATTEMPTS`, `EMAIL_RETRY_BASE_DELAY_SECONDS` — email dispatch and retry behavior.
-- `SUPABASE_*` — reserved for backend-only storage integration in a later milestone.
+- `STORAGE_PROVIDER` — submission file storage: `local` (default, filesystem for development/tests) or `supabase` (private bucket).
+- `STORAGE_LOCAL_ROOT_DIR` — local storage root (default `data/uploads`).
+- `STORAGE_MAX_FILE_SIZE`, `STORAGE_MAX_REQUEST_SIZE` — upload size limits (defaults `20MB` / `21MB`).
+- `SUPABASE_PROJECT_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS` — backend-only Supabase Storage integration, required when `STORAGE_PROVIDER=supabase`.
 
 Frontend environment variables:
 
@@ -149,7 +152,7 @@ mvn test
 mvn package
 ```
 
-The backend tests use Testcontainers and require Docker. They start PostgreSQL 17, run Flyway, verify that the Spring application context starts, and cover registration validation, duplicate handling, transaction rollback, concurrency, mocked Resend email dispatch/retry behavior, admin login/logout and JDBC sessions, participant code verification and hashed device sessions, multiple devices, session revocation, CSRF, rate limiting, admin bootstrap, admin/participant authorization boundaries, admin team/member management with 3–5 limits and concurrent edits, phase access and bulk unlock safeguards, and audit records.
+The backend tests use Testcontainers and require Docker. They start PostgreSQL 17, run Flyway, verify that the Spring application context starts, and cover registration validation, duplicate handling, transaction rollback, concurrency, mocked Resend email dispatch/retry behavior, admin login/logout and JDBC sessions, participant code verification and hashed device sessions, multiple devices, session revocation, CSRF, rate limiting, admin bootstrap, admin/participant authorization boundaries, admin team/member management with 3–5 limits and concurrent edits, phase access and bulk unlock safeguards, audit records, phase submissions with file validation and versioning, resubmission rules, admin review workflow and immutability, download authorization, concurrent submissions, score bounds/attribution/audit, dashboard aggregates and ETag polling, and audit log access.
 
 Frontend checks (run independently per app):
 
@@ -195,11 +198,13 @@ docker compose config
 - [`docs/milestone-2-registration.md`](docs/milestone-2-registration.md) — Milestone 2 implementation record
 - [`docs/milestone-3-authentication.md`](docs/milestone-3-authentication.md) — Milestone 3 implementation record
 - [`docs/milestone-4-admin-management.md`](docs/milestone-4-admin-management.md) — Milestone 4 implementation record
+- [`docs/milestone-5-submissions.md`](docs/milestone-5-submissions.md) — Milestone 5 implementation record
+- [`docs/milestone-6-scoring-dashboard.md`](docs/milestone-6-scoring-dashboard.md) — Milestone 6 implementation record
 - [`docs/requirements/`](docs/requirements/) — product requirements and open decisions
 
 ## Current scope
 
-Milestones 1–4 provide the project foundation, registration workflow, authentication, and admin team/phase management:
+Milestones 1–6 provide the project foundation, registration workflow, authentication, admin team/phase management, phase submissions with review, scoring, and dashboard aggregates:
 
 - Spring Boot backend with PostgreSQL/Flyway migrations for the full core domain schema, health endpoint, CORS, security baseline, and centralized error handling.
 - Public team registration (`POST /api/v1/registration/teams`) with 3–5 member validation, unique team names and member emails, transactional inserts, and team phase-access initialization.
@@ -210,7 +215,12 @@ Milestones 1–4 provide the project foundation, registration workflow, authenti
 - Multiple simultaneous participant sessions per team, participant logout, admin session listing/revocation scoped by team, and authorization boundary tests.
 - Admin team list/search/detail/rename and member add/edit/remove with 3–5 enforcement, row-locked concurrent edits, and audit logging.
 - Admin phase metadata, per-team phase lock/unlock with arbitrary unlock order, immutable `REGISTER`, and bulk unlock for selected or all teams with expected-count validation and atomic audit records.
+- Participant phase submissions (multipart PDF upload; Phase 2 adds five named links) with phase-lock enforcement, versioning, resubmission-only-after-permitted-rejection rules, and backend file validation (extension, content type, magic bytes, size).
+- Storage adapter with local-filesystem implementation (default for development/tests) and Supabase Storage implementation activated by environment configuration; authorized downloads via provider-signed URLs or one-time local token URLs.
+- Admin submission listing/filtering, detail with full version/review history, approve/reject with rejection notes and explicit resubmission permission, and audit records; participant state includes latest submission status and review feedback.
+- Phase scoring with 20/20/60 validation, evaluator attribution, `SCORE_ENTERED`/`SCORE_UPDATED` audit records, unscored representation, and totals out of 100 marked incomplete until all phases are scored; scores are independent of approval and phase access.
+- Admin dashboard aggregates (teams, members, phase access, submission states, scoring progress, active sessions) with ETag/If-None-Match support for polling, plus an admin-readable audit log API with filters.
 - Three independently buildable React/TypeScript frontends with minimal placeholder homepages and configurable API base URLs.
 - Local PostgreSQL Compose service and project documentation.
 
-Submissions, reviews, scoring, Supabase Storage integration, and admin dashboard features are not implemented yet. Participant session lifetime defaults, code regeneration/resend policy, and admin session revocation UI remain configurable or pending product confirmation.
+Frontend integration and deployment hardening are not implemented yet. Pitch Deck format (currently PDF-only) and the 20 MB upload cap are documented, reversible assumptions pending product confirmation; participant session lifetime defaults, code regeneration/resend policy, file retention, score finalization policy, and admin session revocation UI remain configurable or pending.

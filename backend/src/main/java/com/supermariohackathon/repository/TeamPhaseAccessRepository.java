@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 public interface TeamPhaseAccessRepository extends JpaRepository<TeamPhaseAccess, TeamPhaseAccessId> {
 
@@ -17,4 +18,7 @@ public interface TeamPhaseAccessRepository extends JpaRepository<TeamPhaseAccess
     List<TeamPhaseAccess> findByTeamIdIn(Collection<UUID> teamIds);
 
     List<TeamPhaseAccess> findByTeamIdInAndPhaseCode(Collection<UUID> teamIds, String phaseCode);
+
+    @Query("select a.phaseCode, count(a) from TeamPhaseAccess a where a.unlocked = true group by a.phaseCode")
+    List<Object[]> countUnlockedGroupedByPhase();
 }

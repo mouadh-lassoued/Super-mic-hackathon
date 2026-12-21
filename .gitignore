@@ -7,6 +7,10 @@
 backend/target/
 backend/.mvn/wrapper/maven-wrapper.jar
 
+# Local submission file storage (STORAGE_PROVIDER=local)
+data/uploads/
+backend/data/
+
 # Frontends
 node_modules/
 dist/

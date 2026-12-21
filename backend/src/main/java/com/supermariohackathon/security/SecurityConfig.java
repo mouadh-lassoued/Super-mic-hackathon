@@ -70,6 +70,7 @@ public class SecurityConfig {
                         AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/health", "/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/files/local/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/registration/teams").permitAll()
                         .requestMatchers("/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST,

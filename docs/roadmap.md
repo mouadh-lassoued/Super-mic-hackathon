@@ -57,26 +57,32 @@ Tests: concurrent member edits, min/max limits, bulk count mismatch, phase indep
 
 Implementation record: [Milestone 4 — Admin team and phase management](milestone-4-admin-management.md).
 
-## M5 — Submissions, storage, and review
+## M5 — Submissions, storage, and review (complete)
 
 Deliverables:
 
-- Phase 1 PDF, Phase 2 PDF + five named links, Phase 3 Pitch Deck (format/size pending confirmation).
-- Private Supabase Storage integration, backend-proxied upload validation, authorized signed downloads.
+- Phase 1 PDF, Phase 2 PDF + five named links, Phase 3 Pitch Deck (PDF-only and 20 MB default are documented, reversible assumptions pending product confirmation).
+- Storage adapter with local-filesystem implementation (default for development/tests) and Supabase Storage implementation activated by environment configuration; backend-proxied upload validation, authorized downloads (provider-signed URLs or one-time local token URLs).
 - Submission versioning and resubmission rules.
 - Admin review workflow, rejection notes, resubmission permission, version history.
+- Participant `/me` and verify responses include latest submission state and review feedback per phase.
 
-Tests: phase lock enforcement, file size/MIME/content validation, IDOR, resubmission rules, version preservation, review immutability, audit logging, storage adapter with local/test double.
+Tests: phase lock enforcement, file size/MIME/content validation, IDOR, resubmission rules, version preservation, review immutability, audit logging, concurrent submissions, CSRF, download authorization.
 
-## M6 — Scoring and dashboard
+Implementation record: [Milestone 5 — Submissions, storage, and review](milestone-5-submissions.md).
+
+## M6 — Scoring and dashboard (complete)
 
 Deliverables:
 
-- Score entry with 20/20/60 validation, evaluator attribution, audit trail.
-- Unscored representation and incomplete totals.
-- Admin dashboard aggregates with ETag polling.
+- Score entry with 20/20/60 validation, evaluator attribution, audit trail (`SCORE_ENTERED`/`SCORE_UPDATED`).
+- Unscored representation and incomplete totals; score overview for all teams.
+- Admin dashboard aggregates with ETag/If-None-Match polling support.
+- Admin-readable audit log API with filters (owner request; all admins have equal access).
 
-Tests: score bounds, separation from approval, totals, dashboard counts, audit records.
+Tests: score bounds, separation from approval, totals, dashboard counts, ETag 304 behavior, audit records and filters, concurrent score updates.
+
+Implementation record: [Milestone 6 — Scoring, dashboard, and audit log access](milestone-6-scoring-dashboard.md).
 
 ## M7 — Frontend integration
 

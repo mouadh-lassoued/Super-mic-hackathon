@@ -38,11 +38,11 @@ Security is a core requirement. React visibility is never treated as authorizati
 
 ## File upload security
 
-- Private Supabase Storage bucket; no public access.
-- Uploads pass through Spring Boot and are validated for size, declared MIME type, extension, and actual content (magic bytes/Tika).
-- Storage keys are backend-generated; original filenames are metadata only.
-- Downloads require backend authorization; short-lived signed URLs are returned with `Cache-Control: no-store`.
-- Uploaded active content (HTML/SVG/JS) is rejected; downloads use `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+- Storage adapter (Milestone 5): private Supabase Storage bucket in production (`STORAGE_PROVIDER=supabase`); local filesystem for development/tests (`STORAGE_PROVIDER=local`). No public bucket access.
+- Uploads pass through Spring Boot and are validated for size (default 20 MB cap), declared MIME type, extension, and actual content (PDF magic bytes). All phases currently accept PDF only; the Pitch Deck format policy is a documented assumption pending confirmation.
+- Storage keys are backend-generated; original filenames are sanitized and stored as metadata only.
+- Downloads require backend authorization (`GET .../download-url` is admin-only); short-lived provider-signed URLs (Supabase) or one-time, unguessable token URLs (local) are returned with `Cache-Control: no-store`.
+- Uploaded active content (HTML/SVG/JS) is rejected by the PDF-only validation; downloads use `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
 - Supabase service-role credentials never leave the backend.
 
 ## URL submissions
@@ -68,4 +68,6 @@ Sensitive administrative actions are appended to `audit_logs` in the same transa
 - Score creation and modification (old and new values).
 - Admin download requests where operationally useful.
 
-Audit records include actor, action, entity, timestamp, and before/after values without secrets. Team and member changes lock the team row before rechecking limits; bulk unlock locks the target team rows, validates the expected affected count before mutating, and writes no audit records when the count mismatches.
+Audit records include actor, action, entity, timestamp, and before/after values without secrets. Team and member changes lock the team row before rechecking limits; bulk unlock locks the target team rows, validates the expected affected count before mutating, and writes no audit records when the count mismatches. Score entry/modification locks the team row and records `SCORE_ENTERED`/`SCORE_UPDATED` with old/new values.
+
+Since Milestone 6, every admin can read the audit trail through `GET /api/v1/admin/audit-logs` (filters: action, entity type/ID, actor; paginated, newest first). Read access is admin-only; there is no participant or public audit endpoint.

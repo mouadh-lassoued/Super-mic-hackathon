@@ -1,6 +1,6 @@
 # Database Design (Proposed)
 
-> Flyway migrations are applied incrementally: `V1__baseline.sql`, `V2__core_schema.sql`, and `V3__admin_sessions.sql`. Milestone 4 uses the existing core tables and adds no migration.
+> Flyway migrations are applied incrementally: `V1__baseline.sql`, `V2__core_schema.sql`, and `V3__admin_sessions.sql`. Milestones 4 and 5 use the existing core tables and add no migration.
 
 ## Conventions
 

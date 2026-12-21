@@ -1,6 +1,6 @@
 # API Contract (Planned)
 
-> Milestones 1–4 implement the health, registration, authentication, admin team management, and phase-access endpoints below. Remaining endpoints are the approved target contract for later milestones.
+> Milestones 1–6 implement all endpoints below except the participant 3D integration contract (to be defined). Frontend integration (M7) and deployment hardening (M8) remain.
 
 ## Conventions
 
@@ -102,9 +102,16 @@ Verify request/response:
     "PROBLEM": { "unlocked": false },
     "IDEATE_BUILD": { "unlocked": false },
     "PITCH": { "unlocked": false }
+  },
+  "submissions": {
+    "PROBLEM": null,
+    "IDEATE_BUILD": null,
+    "PITCH": null
   }
 }
 ```
+
+Since Milestone 5, both responses also include a `submissions` map with the latest submission state per controllable phase: `null` when the team has never submitted, otherwise `{ "versionNumber", "status", "rejectionNote", "resubmissionAllowed", "submittedAt" }` (review fields are `null` while pending).
 
 On success, the response sets the opaque `PARTICIPANT_SESSION` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when configured; default lifetime `30d`). The database stores only the SHA-256 hash of the session token. The six-digit code is never stored as a session token. Each successful verification creates an independent session, so multiple devices can be active simultaneously. Invalid codes return `401 INVALID_TEAM_CODE`; attempts are rate-limited per IP and return `429 RATE_LIMITED`. Invalid code format returns `400 VALIDATION_FAILED`.
 
@@ -115,9 +122,9 @@ Logout revokes the current `participant_sessions` row and clears the cookie. A p
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/v1/participant/phases/{phaseCode}/submissions` | Participant | Own submission versions for a phase |
-| POST | `/api/v1/participant/phases/{phaseCode}/submissions` | Participant | Submit deliverables for an unlocked phase |
+| POST | `/api/v1/participant/phases/{phaseCode}/submissions` | Participant + CSRF | Submit deliverables for an unlocked phase (multipart) |
 
-Phase 2 submission uses multipart form data with a PDF part and a JSON `links` part:
+`POST` uses `multipart/form-data` with a required `file` part and, for `IDEATE_BUILD` only, a required `links` part containing a JSON string:
 
 ```json
 {
@@ -129,12 +136,38 @@ Phase 2 submission uses multipart form data with a PDF part and a JSON `links` p
 }
 ```
 
+File rules (Milestone 5 implementation):
+
+- All phases currently accept **PDF only**, including the `PITCH` Pitch Deck (documented assumption; format policy pending product confirmation). Validation checks extension (`.pdf`), declared content type (`application/pdf`), magic bytes (`%PDF-`), non-empty content, and size.
+- Maximum file size defaults to **20 MB** (`STORAGE_MAX_FILE_SIZE`); servlet multipart limits are `STORAGE_MAX_FILE_SIZE` / `STORAGE_MAX_REQUEST_SIZE` (default `21MB`).
+- `IDEATE_BUILD` requires all five named links; unknown link fields are rejected. URLs must be syntactically valid `http`/`https` URLs of at most 2048 characters. `IMPLEMENTATION` requires `kind` (`GITHUB` or `VIDEO`) plus `url`. The backend never fetches submitted URLs.
+- Storage keys are backend-generated (`teams/{teamId}/{phase}/{submissionId}/{fileRole}-{uuid}.pdf`); the original filename is metadata only.
+
+`GET` returns a JSON array ordered by version descending. Each item contains `id`, `phaseCode`, `versionNumber`, `status`, `submittedAt`, `files` (metadata including `sha256`, never storage keys), `links`, and `review` (`null` while pending; otherwise `decision`, `rejectionNote`, `resubmissionAllowed`, `reviewedByAdminId`, `reviewedAt`). `POST` returns `201` with the same shape.
+
 Rules enforced by the backend:
 
-- Phase must be unlocked for the session's team.
-- `PROBLEM` requires a PDF; `IDEATE_BUILD` requires a PDF plus all five named links; `PITCH` requires the Pitch Deck upload.
+- Phase must be unlocked for the session's team; the team is derived exclusively from the participant session.
 - A new version is allowed only when there is no prior submission or the latest version was `REJECTED` with `resubmission_allowed = true`.
 - Participants cannot set status, score, reviewer, or approval state.
+- Submission rows, file metadata, and links are inserted atomically under a team row lock; the file is stored before commit and a storage failure rolls the submission back.
+
+### Submission errors
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `INVALID_PHASE` | Unknown phase code |
+| 400 | `PHASE_NOT_CONTROLLABLE` | `REGISTER` does not accept submissions |
+| 400 | `FILE_INVALID` | Missing/empty file, wrong extension, wrong content type, or non-PDF content |
+| 400 | `LINKS_INVALID` | Missing/invalid links JSON, missing required link, invalid URL or kind (includes an `errors` array) |
+| 400 | `VALIDATION_FAILED` | Missing `file` part, invalid review decision, or approval with note/resubmission flag |
+| 403 | `PHASE_LOCKED` | Phase is locked for the session's team |
+| 404 | `SUBMISSION_NOT_FOUND` | Unknown submission ID |
+| 404 | `FILE_NOT_FOUND` | Unknown file, file not in submission, or invalid/expired local download token |
+| 409 | `RESUBMISSION_NOT_ALLOWED` | Latest submission is not a rejection permitting resubmission |
+| 409 | `SUBMISSION_NOT_PENDING` | Submission already reviewed |
+| 413 | `FILE_TOO_LARGE` | File exceeds the configured maximum size |
+| 500 | `STORAGE_ERROR` | File storage operation failed; no submission was committed |
 
 ## Admin authentication
 
@@ -280,6 +313,12 @@ Bulk unlock writes one `PHASE_BULK_UNLOCKED` summary and one `PHASE_UNLOCKED` au
 | GET | `/api/v1/admin/submissions/{submissionId}/files/{fileId}/download-url` | Admin | Short-lived signed download URL |
 | POST | `/api/v1/admin/submissions/{submissionId}/reviews` | Admin | Approve or reject |
 
+`GET /api/v1/admin/submissions` accepts optional `phase` (`PROBLEM`, `IDEATE_BUILD`, `PITCH`), `status` (`PENDING_REVIEW`, `APPROVED`, `REJECTED`), `teamId`, `resubmissionAllowed` (matches submissions whose review carries that flag), `page` (default `0`), and `size` (default `20`, max `100`). Results are ordered by `submittedAt` descending, then ID, in the standard paginated envelope. Items contain `id`, `teamId`, `teamName`, `phaseCode`, `versionNumber`, `status`, `submittedAt`, `resubmissionAllowed` (`null` while unreviewed), and `reviewedAt`.
+
+Submission detail returns `id`, `team` (`id`, `name`), `phaseCode`, `versionNumber`, `status`, `submittedAt`, `files` (metadata including `sha256`), `links`, `review`, and `versions` — all versions of the same team/phase ordered descending, each with its own review summary — preserving the full submission and review history.
+
+`GET .../download-url` returns `{ "url", "expiresAt" }` with `Cache-Control: no-store`. With `STORAGE_PROVIDER=supabase` the URL is a provider-signed URL (TTL `SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS`, default `60s`). With `STORAGE_PROVIDER=local` the URL is a backend path `/api/v1/files/local/{token}` carrying an unguessable, one-time, short-lived token; that public endpoint serves the file with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store`.
+
 Review request:
 
 ```json
@@ -290,15 +329,15 @@ Review request:
 }
 ```
 
-Approval never unlocks a phase. Resubmission permission is set on rejection and recorded in the audit log.
+Reviews require `PENDING_REVIEW` status (row-locked), are limited to one immutable review per submission version, and return `201`. `APPROVED` reviews cannot carry a rejection note or resubmission permission. Approval never unlocks a phase. Each review writes a `SUBMISSION_APPROVED` or `SUBMISSION_REJECTED` audit record (old/new status, note, resubmission flag, team/phase/version metadata) in the same transaction.
 
 ## Scoring
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/v1/admin/teams/{teamId}/scores` | Admin | Phase scores and total for a team |
-| PUT | `/api/v1/admin/teams/{teamId}/phases/{phaseCode}/score` | Admin | Enter/update a phase score |
-| GET | `/api/v1/admin/scores` | Admin | Score overview for all teams |
+| PUT | `/api/v1/admin/teams/{teamId}/phases/{phaseCode}/score` | Admin + CSRF | Enter/update a phase score |
+| GET | `/api/v1/admin/scores` | Admin | Score overview for all teams (paginated) |
 
 Score request:
 
@@ -306,12 +345,57 @@ Score request:
 { "score": 17.5 }
 ```
 
-Maximums are 20 / 20 / 60. An unscored phase is returned as `{ "scored": false, "score": null, "maxScore": 20 }`; the total is marked incomplete until all phases are scored.
+Maximums are 20 / 20 / 60, enforced from the seeded `phases` table. Scores must be `>= 0`, within the phase maximum (`400 SCORE_OUT_OF_RANGE`), and have at most two decimal places (`400 VALIDATION_FAILED`). `REGISTER` is not scored (`400 PHASE_NOT_CONTROLLABLE`).
+
+Team scores response (`GET .../scores`, `PUT .../score`, and items of `GET /scores`):
+
+```json
+{
+  "teamId": "7f1c8c30-...",
+  "teamName": "Team Mushroom",
+  "phases": {
+    "PROBLEM": {
+      "phaseCode": "PROBLEM", "scored": true, "score": 17.5, "maxScore": 20,
+      "enteredByAdminId": "3f1c8c30-...", "updatedByAdminId": "3f1c8c30-...",
+      "createdAt": "2026-01-01T10:00:00Z", "updatedAt": "2026-01-01T10:00:00Z"
+    },
+    "IDEATE_BUILD": { "phaseCode": "IDEATE_BUILD", "scored": false, "score": null, "maxScore": 20,
+      "enteredByAdminId": null, "updatedByAdminId": null, "createdAt": null, "updatedAt": null },
+    "PITCH": { "phaseCode": "PITCH", "scored": false, "score": null, "maxScore": 60,
+      "enteredByAdminId": null, "updatedByAdminId": null, "createdAt": null, "updatedAt": null }
+  },
+  "total": { "score": 17.5, "maxScore": 100, "complete": false }
+}
+```
+
+An unscored phase is `scored: false` with `score: null` — never a silent zero. `total.score` is `null` when nothing is scored, otherwise the sum of scored phases; `total.complete` is true only when all three phases are scored. `GET /api/v1/admin/scores` uses the standard paginated envelope (`page`, `size` default `20`, max `100`), ordered by lowercased team name then ID.
+
+Scores are independent of submission approval and phase access: entering a score never changes a submission status or unlocks a phase, and reviews never change scores. Updates lock the team row, record `enteredByAdminId` (first entry) and `updatedByAdminId` (every change), and write `SCORE_ENTERED` / `SCORE_UPDATED` audit records with old/new values in the same transaction. Re-entering the identical value is a no-op without an audit record.
 
 ## Dashboard
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/api/v1/admin/dashboard` | Admin | Aggregate teams, access, submissions, and scores |
+| GET | `/api/v1/admin/dashboard` | Admin | Aggregate teams, access, submissions, scores, and sessions |
 
-The dashboard supports ETag/If-None-Match and is polled by the admin frontend. Event-wide closure is explicitly out of scope.
+Response:
+
+```json
+{
+  "teams": { "totalTeams": 40, "totalMembers": 150 },
+  "phaseAccessUnlocked": { "PROBLEM": 12, "IDEATE_BUILD": 8, "PITCH": 3 },
+  "submissions": { "pendingReview": 5, "approved": 10, "rejected": 3, "resubmissionAllowed": 2 },
+  "scores": { "fullyScoredTeams": 4, "averageTotal": 55.25 },
+  "sessions": { "activeParticipantSessions": 61 }
+}
+```
+
+`submissions.resubmissionAllowed` counts rejection reviews currently permitting resubmission. `scores.averageTotal` averages the totals of fully scored teams only (`null` when none). The endpoint supports ETag/If-None-Match (weak ETags via `ShallowEtagHeaderFilter`; unchanged payloads return `304`) and is designed for ~5s polling by the admin frontend. Event-wide closure is explicitly out of scope.
+
+## Audit logs
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/admin/audit-logs` | Admin | Read the audit trail (all admins have equal access) |
+
+Optional filters: `action` (e.g. `TEAM_UPDATED`, `MEMBER_ADDED`, `MEMBER_UPDATED`, `MEMBER_REMOVED`, `PHASE_UNLOCKED`, `PHASE_LOCKED`, `PHASE_BULK_UNLOCKED`, `SUBMISSION_APPROVED`, `SUBMISSION_REJECTED`, `SCORE_ENTERED`, `SCORE_UPDATED`), `entityType`, `entityId`, `actorAdminId`; plus `page`/`size` (default `20`, max `100`). Ordered by newest first. Items contain `id`, `actorAdminId`, `action`, `entityType`, `entityId`, `oldValue`, `newValue`, `metadata` (parsed JSON objects or `null`), and `createdAt`. Audit records never contain verification codes, session tokens, passwords, or file contents.
