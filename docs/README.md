@@ -5,6 +5,7 @@ This directory contains the approved architecture and implementation guidance fo
 - [Architecture](architecture.md)
 - [Database design](database.md)
 - [API contract](api-contract.md)
+- [API Reference v1 (PDF)](api-reference.pdf) — team-facing integration contract, frozen as of M8 (generated 2026-12-22)
 - [Security architecture](security.md)
 - [Implementation roadmap](roadmap.md)
 - [Milestone 1 — Project foundation](milestone-1-foundation.md)
