@@ -16,6 +16,8 @@ This directory contains the approved architecture and implementation guidance fo
 - [Milestone 7 — Frontend integration](milestone-7-frontend-integration.md)
 - [Milestone 7b — Admin team deletion](milestone-7b-team-deletion.md)
 - [Milestone 7c — Dark mode](milestone-7c-dark-mode.md)
+- [Milestone 8 — Hardening](milestone-8-hardening.md)
+- Runbooks: [deployment & event-day operations](runbooks/deployment.md), [admin provisioning](runbooks/admin-provisioning.md)
 - [Requirements](requirements/README.md) — original product requirements, context, and open decisions
 
 Milestones 1–7 implement the full backend (registration, authentication, team/phase management, submissions, review, scoring, dashboard, audit access) and the three functional frontends (registration form, participant integration shell, admin dashboard). Deployment hardening (M8) and the participant 3D-world integration contract remain.

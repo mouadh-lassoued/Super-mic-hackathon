@@ -207,6 +207,9 @@ docker compose config
 - [`docs/milestone-7-frontend-integration.md`](docs/milestone-7-frontend-integration.md) — Milestone 7 implementation record
 - [`docs/milestone-7b-team-deletion.md`](docs/milestone-7b-team-deletion.md) — Milestone 7b implementation record (admin team deletion)
 - [`docs/milestone-7c-dark-mode.md`](docs/milestone-7c-dark-mode.md) — Milestone 7c implementation record (dark mode)
+- [`docs/milestone-8-hardening.md`](docs/milestone-8-hardening.md) — Milestone 8 implementation record (hardening)
+- [`docs/runbooks/deployment.md`](docs/runbooks/deployment.md) — deployment & event-day operations runbook
+- [`docs/runbooks/admin-provisioning.md`](docs/runbooks/admin-provisioning.md) — admin account provisioning runbook
 - [`docs/requirements/`](docs/requirements/) — product requirements and open decisions
 
 ## Current scope
@@ -220,7 +223,9 @@ Milestones 1–7 provide the full backend plus the three functional frontends:
 - Admin login/logout/me backed by Spring Security and Spring Session JDBC, BCrypt password hashing, optional environment-based admin bootstrap, CSRF cookie tokens, and rate limiting.
 - Participant six-digit code verification issuing independent, revocable, device-scoped `HttpOnly` cookie sessions; only SHA-256 token hashes are stored in `participant_sessions`.
 - Multiple simultaneous participant sessions per team, participant logout, admin session listing/revocation scoped by team, and authorization boundary tests.
-- Admin team list/search/detail/rename, permanent team deletion (full cascade incl. submissions and stored files, confirmation dialog, `TEAM_DELETED` audit snapshot), and member add/edit/remove with 3–5 enforcement, row-locked concurrent edits, and audit logging.
+- Admin team list/search/detail/rename, permanent team deletion (full cascade incl. submissions and stored files, confirmation dialog, `TEAM_DELETED` audit snapshot), member add/edit/remove with 3–5 enforcement, row-locked concurrent edits, and audit logging.
+- Admin team-code resend/regeneration (retries incomplete deliveries; generates a new code once fully delivered, invalidating the old one) with confirmation and audit; per-delivery Resend idempotency keys.
+- Rate limiting on admin login, participant verification, and registration, with proxy-aware client-IP resolution; CI pipeline for backend tests and frontend lint/test/build.
 - Admin phase metadata, per-team phase lock/unlock with arbitrary unlock order, immutable `REGISTER`, and bulk unlock for selected or all teams with expected-count validation and atomic audit records.
 - Participant phase submissions (multipart PDF upload; Phase 2 adds five named links) with phase-lock enforcement, versioning, resubmission-only-after-permitted-rejection rules, and backend file validation (extension, content type, magic bytes, size).
 - Storage adapter with local-filesystem implementation (default for development/tests) and Supabase Storage implementation activated by environment configuration; authorized downloads via provider-signed URLs or one-time local token URLs.

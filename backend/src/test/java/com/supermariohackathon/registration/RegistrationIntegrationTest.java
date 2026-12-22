@@ -103,10 +103,14 @@ class RegistrationIntegrationTest {
         registry.add("spring.datasource.password", postgres::getPassword);
     }
 
+    @Autowired
+    private com.supermariohackathon.security.RateLimitService rateLimitService;
+
     @BeforeEach
     void cleanDatabase() {
         reset(resendEmailClient);
         reset(teamPhaseAccessRepository);
+        rateLimitService.clear();
         jdbcTemplate.execute("DELETE FROM email_deliveries");
         jdbcTemplate.execute("DELETE FROM team_phase_access");
         jdbcTemplate.execute("DELETE FROM team_members");
@@ -247,14 +251,14 @@ class RegistrationIntegrationTest {
     @Test
     void dispatchesSameCodeToEveryMemberAndClearsCiphertext() throws Exception {
         UUID teamId = registerAndGetTeamId("Team Mushroom", "mario@example.com", "luigi@example.com", "peach@example.com");
-        when(resendEmailClient.sendTeamCode(anyString(), eq("Team Mushroom"), anyString())).thenReturn("msg-1");
+        when(resendEmailClient.sendTeamCode(anyString(), eq("Team Mushroom"), anyString(), anyString())).thenReturn("msg-1");
 
         emailDispatchService.dispatchDueForTeam(teamId);
 
         ArgumentCaptor<String> recipientCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> codeCaptor = ArgumentCaptor.forClass(String.class);
         verify(resendEmailClient, times(3))
-                .sendTeamCode(recipientCaptor.capture(), eq("Team Mushroom"), codeCaptor.capture());
+                .sendTeamCode(recipientCaptor.capture(), eq("Team Mushroom"), codeCaptor.capture(), anyString());
 
         assertThat(recipientCaptor.getAllValues())
                 .containsExactlyInAnyOrder("mario@example.com", "luigi@example.com", "peach@example.com");
@@ -274,11 +278,11 @@ class RegistrationIntegrationTest {
     @Test
     void retriesRetryableEmailFailuresWithSameCode() throws Exception {
         UUID teamId = registerAndGetTeamId("Team Mushroom", "mario@example.com", "luigi@example.com", "peach@example.com");
-        when(resendEmailClient.sendTeamCode(eq("mario@example.com"), anyString(), anyString()))
+        when(resendEmailClient.sendTeamCode(eq("mario@example.com"), anyString(), anyString(), anyString()))
                 .thenThrow(new EmailDeliveryException(true, "rate limited"))
                 .thenReturn("msg-retry");
-        when(resendEmailClient.sendTeamCode(eq("luigi@example.com"), anyString(), anyString())).thenReturn("msg-luigi");
-        when(resendEmailClient.sendTeamCode(eq("peach@example.com"), anyString(), anyString())).thenReturn("msg-peach");
+        when(resendEmailClient.sendTeamCode(eq("luigi@example.com"), anyString(), anyString(), anyString())).thenReturn("msg-luigi");
+        when(resendEmailClient.sendTeamCode(eq("peach@example.com"), anyString(), anyString(), anyString())).thenReturn("msg-peach");
 
         emailDispatchService.dispatchDueForTeam(teamId);
 
@@ -294,19 +298,19 @@ class RegistrationIntegrationTest {
         assertThat(marioAfterRetry.getStatus()).isEqualTo(EmailDeliveryStatus.SENT);
         assertThat(marioAfterRetry.getAttemptCount()).isEqualTo(2);
         assertThat(marioAfterRetry.getProviderMessageId()).isEqualTo("msg-retry");
-        verify(resendEmailClient, times(2)).sendTeamCode(eq("mario@example.com"), eq("Team Mushroom"), anyString());
-        verify(resendEmailClient, times(1)).sendTeamCode(eq("luigi@example.com"), eq("Team Mushroom"), anyString());
-        verify(resendEmailClient, times(1)).sendTeamCode(eq("peach@example.com"), eq("Team Mushroom"), anyString());
+        verify(resendEmailClient, times(2)).sendTeamCode(eq("mario@example.com"), eq("Team Mushroom"), anyString(), anyString());
+        verify(resendEmailClient, times(1)).sendTeamCode(eq("luigi@example.com"), eq("Team Mushroom"), anyString(), anyString());
+        verify(resendEmailClient, times(1)).sendTeamCode(eq("peach@example.com"), eq("Team Mushroom"), anyString(), anyString());
         assertThat(teamRepository.findById(teamId).orElseThrow().getVerificationCodeCiphertext()).isNull();
     }
 
     @Test
     void marksNonRetryableEmailFailureAsFailed() throws Exception {
         UUID teamId = registerAndGetTeamId("Team Mushroom", "mario@example.com", "luigi@example.com", "peach@example.com");
-        when(resendEmailClient.sendTeamCode(eq("mario@example.com"), anyString(), anyString()))
+        when(resendEmailClient.sendTeamCode(eq("mario@example.com"), anyString(), anyString(), anyString()))
                 .thenThrow(new EmailDeliveryException(false, "invalid recipient"));
-        when(resendEmailClient.sendTeamCode(eq("luigi@example.com"), anyString(), anyString())).thenReturn("msg-luigi");
-        when(resendEmailClient.sendTeamCode(eq("peach@example.com"), anyString(), anyString())).thenReturn("msg-peach");
+        when(resendEmailClient.sendTeamCode(eq("luigi@example.com"), anyString(), anyString(), anyString())).thenReturn("msg-luigi");
+        when(resendEmailClient.sendTeamCode(eq("peach@example.com"), anyString(), anyString(), anyString())).thenReturn("msg-peach");
 
         emailDispatchService.dispatchDueForTeam(teamId);
 

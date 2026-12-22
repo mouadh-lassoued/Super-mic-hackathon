@@ -29,6 +29,9 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Trust X-Forwarded-* only when deployed behind the platform proxy, which must
+  # overwrite (not append) these headers; rate-limit keys use the resolved client IP.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:framework}
   servlet:
     session:
       cookie:
@@ -61,6 +64,8 @@ app:
     admin-login-rate-limit-window: ${ADMIN_LOGIN_RATE_LIMIT_WINDOW:5m}
     participant-verify-max-attempts: ${PARTICIPANT_VERIFY_MAX_ATTEMPTS:100}
     participant-verify-rate-limit-window: ${PARTICIPANT_VERIFY_RATE_LIMIT_WINDOW:5m}
+    registration-max-attempts: ${REGISTRATION_MAX_ATTEMPTS:10}
+    registration-rate-limit-window: ${REGISTRATION_RATE_LIMIT_WINDOW:5m}
   storage:
     provider: ${STORAGE_PROVIDER:local}
     local-root-dir: ${STORAGE_LOCAL_ROOT_DIR:data/uploads}

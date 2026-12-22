@@ -1,5 +1,6 @@
 package com.supermariohackathon.admin.team.api;
 
+import com.supermariohackathon.admin.team.application.AdminTeamCodeService;
 import com.supermariohackathon.admin.team.application.AdminTeamService;
 import com.supermariohackathon.security.AdminPrincipal;
 import jakarta.validation.Valid;
@@ -22,9 +23,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminTeamController {
 
     private final AdminTeamService teamService;
+    private final AdminTeamCodeService teamCodeService;
 
-    public AdminTeamController(AdminTeamService teamService) {
+    public AdminTeamController(AdminTeamService teamService, AdminTeamCodeService teamCodeService) {
         this.teamService = teamService;
+        this.teamCodeService = teamCodeService;
+    }
+
+    @PostMapping("/{teamId}/code/resend")
+    public ResendCodeResponse resendCode(
+            @PathVariable UUID teamId,
+            @AuthenticationPrincipal AdminPrincipal principal) {
+        return teamCodeService.resendCode(teamId, principal);
     }
 
     @GetMapping

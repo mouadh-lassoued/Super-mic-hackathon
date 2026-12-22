@@ -166,4 +166,12 @@ public class EmailDelivery {
         this.nextAttemptAt = now;
         this.lastError = error;
     }
+
+    public void requeue(Instant now) {
+        this.status = EmailDeliveryStatus.PENDING;
+        this.attemptCount = 0;
+        this.nextAttemptAt = now;
+        this.lastError = null;
+    }
 }
+

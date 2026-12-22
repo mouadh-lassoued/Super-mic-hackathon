@@ -75,7 +75,8 @@ public class EmailDispatchService {
             String providerMessageId = resendEmailClient.sendTeamCode(
                     delivery.getRecipientEmail(),
                     team.getName(),
-                    code);
+                    code,
+                    "team-code-" + delivery.getId());
             delivery.markSent(providerMessageId, now);
             emailDeliveryRepository.save(delivery);
             emailDeliveryRepository.flush();

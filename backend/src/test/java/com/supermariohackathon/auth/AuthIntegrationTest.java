@@ -116,6 +116,8 @@ class AuthIntegrationTest {
                 10,
                 Duration.ofMinutes(5),
                 100,
+                Duration.ofMinutes(5),
+                10,
                 Duration.ofMinutes(5));
         AdminBootstrap bootstrap = new AdminBootstrap(adminRepository, passwordEncoder, properties);
 

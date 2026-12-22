@@ -95,6 +95,15 @@ export const adminApi = {
     return request(`/api/v1/admin/teams/${teamId}`, { method: 'DELETE' })
   },
 
+  resendCode(teamId: string): Promise<{
+    teamId: string
+    codeGeneration: number
+    regenerated: boolean
+    queuedDeliveryCount: number
+  }> {
+    return request(`/api/v1/admin/teams/${teamId}/code/resend`, { method: 'POST' })
+  },
+
   addMember(teamId: string, payload: MemberPayload): Promise<TeamMember> {
     return request(`/api/v1/admin/teams/${teamId}/members`, { method: 'POST', body: payload })
   },

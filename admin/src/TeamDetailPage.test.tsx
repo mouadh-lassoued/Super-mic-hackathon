@@ -6,12 +6,13 @@ import { ApiError } from './api/client'
 import type { TeamDetail } from './api/types'
 
 vi.mock('./api/admin', () => ({
-  adminApi: { team: vi.fn(), sessions: vi.fn(), deleteTeam: vi.fn() },
+  adminApi: { team: vi.fn(), sessions: vi.fn(), deleteTeam: vi.fn(), resendCode: vi.fn() },
 }))
 
 const mockedTeam = vi.mocked(adminApi.team)
 const mockedSessions = vi.mocked(adminApi.sessions)
 const mockedDeleteTeam = vi.mocked(adminApi.deleteTeam)
+const mockedResendCode = vi.mocked(adminApi.resendCode)
 
 function detail(): TeamDetail {
   return {
@@ -79,5 +80,26 @@ describe('TeamDetailPage deletion', () => {
   it('disables member removal at the 3-member minimum', async () => {
     render(<TeamDetailPage teamId="team-1" onBack={vi.fn()} />)
     expect(await screen.findByRole('button', { name: 'Remove' })).toBeDisabled()
+  })
+
+  it('requires confirmation before resending the code and reports regeneration', async () => {
+    mockedResendCode.mockResolvedValue({
+      teamId: 'team-1',
+      codeGeneration: 2,
+      regenerated: true,
+      queuedDeliveryCount: 3,
+    })
+    render(<TeamDetailPage teamId="team-1" onBack={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Resend code' }))
+    expect(screen.getByRole('dialog', { name: 'Confirm code resend' })).toBeInTheDocument()
+    expect(mockedResendCode).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(mockedResendCode).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm resend' }))
+    await waitFor(() => expect(mockedResendCode).toHaveBeenCalledWith('team-1'))
+    expect(await screen.findByRole('status')).toHaveTextContent('New code generated (generation 2)')
   })
 })

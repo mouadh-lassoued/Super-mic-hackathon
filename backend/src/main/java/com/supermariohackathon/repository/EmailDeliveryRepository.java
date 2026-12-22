@@ -43,4 +43,6 @@ public interface EmailDeliveryRepository extends JpaRepository<EmailDelivery, UU
             UUID teamId,
             int codeGeneration,
             EmailDeliveryStatus status);
+
+    List<EmailDelivery> findByTeamIdAndCodeGeneration(UUID teamId, int codeGeneration);
 }

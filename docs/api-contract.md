@@ -79,7 +79,7 @@ Response `201`:
 }
 ```
 
-The plaintext verification code is never returned in the response or placed in a URL. Registration errors use Problem Details `code` values: `VALIDATION_FAILED` (400), `TEAM_SIZE_INVALID` (400), `TEAM_NAME_TAKEN` (409), and `EMAIL_ALREADY_REGISTERED` (409). Email delivery is committed asynchronously with retries, so the `201` response confirms registration rather than confirmed delivery.
+The plaintext verification code is never returned in the response or placed in a URL. Registration errors use Problem Details `code` values: `VALIDATION_FAILED` (400), `TEAM_SIZE_INVALID` (400), `TEAM_NAME_TAKEN` (409), `EMAIL_ALREADY_REGISTERED` (409), and `RATE_LIMITED` (429). Since M8, registration attempts are rate-limited per client IP (default 10 per 5 minutes, `REGISTRATION_MAX_ATTEMPTS` / `REGISTRATION_RATE_LIMIT_WINDOW`); requests rejected by Bean Validation do not count toward the limit. Email delivery is committed asynchronously with retries, so the `201` response confirms registration rather than confirmed delivery. Resend requests carry a per-delivery `Idempotency-Key` to prevent duplicate provider sends on retry.
 
 ## Participant authentication
 
@@ -218,6 +218,7 @@ The session ID in the path is the `participant_sessions.id` UUID, scoped to `{te
 | GET | `/api/v1/admin/teams/{teamId}` | Admin | Team details, members, access, active session count |
 | PATCH | `/api/v1/admin/teams/{teamId}` | Admin | Rename the team |
 | DELETE | `/api/v1/admin/teams/{teamId}` | Admin + CSRF | Permanently delete a team and all related data |
+| POST | `/api/v1/admin/teams/{teamId}/code/resend` | Admin + CSRF | Resend or regenerate the team verification code |
 | POST | `/api/v1/admin/teams/{teamId}/members` | Admin | Add member (max 5) |
 | PATCH | `/api/v1/admin/teams/{teamId}/members/{memberId}` | Admin | Edit member |
 | DELETE | `/api/v1/admin/teams/{teamId}/members/{memberId}` | Admin | Remove member (min 3; no exception) |
@@ -255,6 +256,14 @@ Member add/edit accepts `fullName`, `email`, and optional `university`:
 The backend trims names, lowercases emails, and treats blank `university` as `null`. Member emails remain globally unique case-insensitively. Adding a sixth member returns `409 TEAM_MEMBER_LIMIT_REACHED`; removing a member when three remain returns `409 TEAM_MEMBER_MINIMUM_REQUIRED`. Member additions and edits do not issue or resend the team verification code. Team/member mutations lock the team row and write audit records in the same transaction.
 
 `DELETE /api/v1/admin/teams/{teamId}` returns `204` and permanently deletes the team under a row lock: members, phase access, participant sessions, email deliveries, scores, and **all submissions with their files, links, and reviews**. Stored files are deleted best-effort before the database rows; cleanup failures are counted in the audit metadata (`storageCleanupFailures`) and do not block deletion. A `TEAM_DELETED` audit record captures a snapshot (name, members, phase states, submission count) in the same transaction. Unknown teams return `404 TEAM_NOT_FOUND`. The admin UI requires an explicit confirmation dialog stating the team name and consequences. Participant sessions of a deleted team stop authenticating immediately.
+
+`POST /api/v1/admin/teams/{teamId}/code/resend` (M8) returns `200`:
+
+```json
+{ "teamId": "7f1c8c30-...", "codeGeneration": 2, "regenerated": true, "queuedDeliveryCount": 3 }
+```
+
+Behavior under a team row lock: while the code ciphertext still exists (delivery incomplete), failed/pending deliveries for current members are requeued and members added after registration receive a delivery — the code itself is unchanged (`regenerated: false`). Once the code was delivered to everyone the ciphertext is cleared and the old code is unrecoverable, so a **new code is generated** (`regenerated: true`), the generation is bumped, the old code stops verifying, and all current members receive the new code by email. Already-`SENT` deliveries are never re-sent. Existing participant sessions remain valid in both cases. Writes a `CODE_RESENT` or `CODE_REGENERATED` audit record (generations, queued count, member count — never the code) and triggers async dispatch after commit. Unknown teams return `404 TEAM_NOT_FOUND`. The admin UI requires explicit confirmation explaining the regeneration case.
 
 ## Phase access
 
@@ -401,4 +410,4 @@ Response:
 |---|---|---|---|
 | GET | `/api/v1/admin/audit-logs` | Admin | Read the audit trail (all admins have equal access) |
 
-Optional filters: `action` (e.g. `TEAM_UPDATED`, `TEAM_DELETED`, `MEMBER_ADDED`, `MEMBER_UPDATED`, `MEMBER_REMOVED`, `PHASE_UNLOCKED`, `PHASE_LOCKED`, `PHASE_BULK_UNLOCKED`, `SUBMISSION_APPROVED`, `SUBMISSION_REJECTED`, `SCORE_ENTERED`, `SCORE_UPDATED`), `entityType`, `entityId`, `actorAdminId`; plus `page`/`size` (default `20`, max `100`). Ordered by newest first. Items contain `id`, `actorAdminId`, `action`, `entityType`, `entityId`, `oldValue`, `newValue`, `metadata` (parsed JSON objects or `null`), and `createdAt`. Audit records never contain verification codes, session tokens, passwords, or file contents.
+Optional filters: `action` (e.g. `TEAM_UPDATED`, `TEAM_DELETED`, `CODE_RESENT`, `CODE_REGENERATED`, `MEMBER_ADDED`, `MEMBER_UPDATED`, `MEMBER_REMOVED`, `PHASE_UNLOCKED`, `PHASE_LOCKED`, `PHASE_BULK_UNLOCKED`, `SUBMISSION_APPROVED`, `SUBMISSION_REJECTED`, `SCORE_ENTERED`, `SCORE_UPDATED`), `entityType`, `entityId`, `actorAdminId`; plus `page`/`size` (default `20`, max `100`). Ordered by newest first. Items contain `id`, `actorAdminId`, `action`, `entityType`, `entityId`, `oldValue`, `newValue`, `metadata` (parsed JSON objects or `null`), and `createdAt`. Audit records never contain verification codes, session tokens, passwords, or file contents.

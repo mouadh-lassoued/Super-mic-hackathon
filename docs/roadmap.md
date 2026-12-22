@@ -96,11 +96,17 @@ Tests: vitest + Testing Library component/unit tests per app (37 total) and manu
 
 Implementation record: [Milestone 7 — Frontend integration](milestone-7-frontend-integration.md).
 
-## M8 — Hardening and deployment
+## M8 — Hardening and deployment (hardening complete; deployment pending hosting)
 
-Deliverables:
+Deliverables completed:
 
-- Production secrets, HTTPS, CORS, backups, rate-limit tuning, private storage verification, operational docs.
-- Deployment target configuration once confirmed.
+- Proxy-aware client-IP resolution for rate limiting (`forward-headers-strategy`), registration rate limiting, Resend idempotency keys.
+- Admin code resend/regeneration (backend endpoint + admin UI with confirmation), `CODE_RESENT`/`CODE_REGENERATED` audit.
+- CI pipeline (backend Testcontainers tests + frontend lint/test/build ×3).
+- Admin provisioning runbook + seed for the 5 organizer accounts; deployment/event-day runbook (Option A: one parent domain, single backend instance).
 
-Tests: authorization/rate-limit checks, concurrency, storage privacy, smoke tests.
+Pending (owner actions): hosting targets and domain, Supabase project/bucket provisioning, Resend sending-domain verification, production secrets, backups + restore drill, post-deploy smoke tests.
+
+Tests: rate-limit checks (registration), resend/requeue/regeneration semantics, authorization/CSRF, old-code invalidation.
+
+Implementation record: [Milestone 8 — Hardening](milestone-8-hardening.md). Runbooks: [deployment](runbooks/deployment.md), [admin provisioning](runbooks/admin-provisioning.md).

@@ -37,6 +37,8 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
   const [busy, setBusy] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [confirmingResend, setConfirmingResend] = useState(false)
+  const [resending, setResending] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +68,27 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
       setError(errorMessage(caught, 'The operation failed.'))
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function confirmResendCode() {
+    setResending(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await adminApi.resendCode(teamId)
+      setNotice(
+        result.regenerated
+          ? `New code generated (generation ${result.codeGeneration}) — emailed to all ${result.queuedDeliveryCount} members. The old code no longer works.`
+          : `Code resend queued for ${result.queuedDeliveryCount} member(s) (generation ${result.codeGeneration}).`,
+      )
+      setConfirmingResend(false)
+      await load()
+    } catch (caught) {
+      setError(errorMessage(caught, 'Unable to resend the code.'))
+      setConfirmingResend(false)
+    } finally {
+      setResending(false)
     }
   }
 
@@ -137,6 +160,23 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
           ))}
         </div>
         <p className="hint">Phases can be unlocked in any order. REGISTER is always open.</p>
+      </div>
+
+      <div className="card section">
+        <h3>Team code</h3>
+        <p className="hint">
+          Every member receives the six-digit team code by email. If a delivery failed or a member
+          never received it, resend here. If the code was already delivered to everyone, a new code
+          is generated and the old one stops working.
+        </p>
+        <button
+          type="button"
+          className="secondary"
+          disabled={busy}
+          onClick={() => setConfirmingResend(true)}
+        >
+          Resend code
+        </button>
       </div>
 
       <div className="card section">
@@ -332,6 +372,38 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
           Delete team
         </button>
       </div>
+
+      {confirmingResend && (
+        <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-label="Confirm code resend">
+          <div className="card dialog">
+            <h3>Resend the team code?</h3>
+            <p>
+              Failed or pending deliveries are retried, and members added after registration receive
+              the code. If the code was already delivered to everyone, a <strong>new code</strong>{' '}
+              is generated, emailed to all members, and the old code stops working. Existing signed-in
+              devices stay signed in.
+            </p>
+            <div className="actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setConfirmingResend(false)}
+                disabled={resending}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void confirmResendCode()}
+                disabled={resending}
+              >
+                {resending ? 'Sending…' : 'Confirm resend'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmingDelete && (
         <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-label="Confirm team deletion">

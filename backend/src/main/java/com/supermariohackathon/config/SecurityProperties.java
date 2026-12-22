@@ -14,5 +14,7 @@ public record SecurityProperties(
         int adminLoginMaxAttempts,
         Duration adminLoginRateLimitWindow,
         int participantVerifyMaxAttempts,
-        Duration participantVerifyRateLimitWindow) {
+        Duration participantVerifyRateLimitWindow,
+        int registrationMaxAttempts,
+        Duration registrationRateLimitWindow) {
 }

@@ -71,3 +71,10 @@ Sensitive administrative actions are appended to `audit_logs` in the same transa
 Audit records include actor, action, entity, timestamp, and before/after values without secrets. Team and member changes lock the team row before rechecking limits; bulk unlock locks the target team rows, validates the expected affected count before mutating, and writes no audit records when the count mismatches. Score entry/modification locks the team row and records `SCORE_ENTERED`/`SCORE_UPDATED` with old/new values.
 
 Since Milestone 6, every admin can read the audit trail through `GET /api/v1/admin/audit-logs` (filters: action, entity type/ID, actor; paginated, newest first). Read access is admin-only; there is no participant or public audit endpoint.
+
+Milestone 8 additions:
+
+- Registration is rate-limited per client IP (default 10 attempts / 5 min, configurable); admin login and participant verification limits are unchanged.
+- Client IPs for rate limiting resolve through `X-Forwarded-*` (`server.forward-headers-strategy: framework`). This is only safe behind an edge proxy that **overwrites** these headers; the backend must never be exposed directly.
+- Admin code resend (`POST /admin/teams/{teamId}/code/resend`): requeues incomplete deliveries while the ciphertext exists; otherwise regenerates the code (generation bump, old code invalidated) and emails all current members. `SENT` deliveries are never repeated. Audit actions `CODE_RESENT` / `CODE_REGENERATED` never contain the code. Existing participant sessions survive resend/regeneration.
+- Resend provider requests carry a per-delivery `Idempotency-Key`, eliminating duplicate sends on retry within the provider's idempotency window.

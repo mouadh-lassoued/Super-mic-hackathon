@@ -81,6 +81,12 @@ public class Team {
         this.verificationCodeCiphertext = null;
     }
 
+    public void regenerateVerificationCode(String hash, byte[] ciphertext, int generation) {
+        this.verificationCodeHash = hash;
+        this.verificationCodeCiphertext = ciphertext;
+        this.verificationCodeGeneration = generation;
+    }
+
     public void rename(String name) {
         this.name = name;
     }

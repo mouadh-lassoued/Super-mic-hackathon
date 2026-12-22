@@ -26,6 +26,10 @@ public class ResendEmailClient {
     }
 
     public String sendTeamCode(String recipientEmail, String teamName, String code) {
+        return sendTeamCode(recipientEmail, teamName, code, null);
+    }
+
+    public String sendTeamCode(String recipientEmail, String teamName, String code, String idempotencyKey) {
         if (properties.resendApiKey() == null || properties.resendApiKey().isBlank()) {
             throw new EmailDeliveryException(false, "Resend API key is not configured");
         }
@@ -42,9 +46,13 @@ public class ResendEmailClient {
                 email.text());
 
         try {
-            ResendEmailResponse response = restClient.post()
+            var requestSpec = restClient.post()
                     .uri("/emails")
-                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.resendApiKey())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.resendApiKey());
+            if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+                requestSpec = requestSpec.header("Idempotency-Key", idempotencyKey);
+            }
+            ResendEmailResponse response = requestSpec
                     .body(request)
                     .retrieve()
                     .body(ResendEmailResponse.class);
