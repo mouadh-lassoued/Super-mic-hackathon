@@ -22,6 +22,29 @@ links; the freeze applies to the M9 contract.)
 - No file storage: since M9 submissions are text blocks + links stored in PostgreSQL.
 - Email: Resend (provisioned). Verify the sending domain (SPF/DKIM) before the event.
 
+## EC2 deployment with Compose + Caddy + RDS (owner setup, 2026-12-22)
+
+`compose.yaml` is the deployment unit: `postgres` + `api` (built from `backend/Dockerfile`) +
+`caddy` (80/443, automatic Let's Encrypt HTTPS, mounts the root `Caddyfile`). The `api` service
+publishes no ports — only Caddy can reach it.
+
+1. EC2 instance with Docker + Compose v2; security group allows 80/443 from the internet and
+   SSH from your IP only. Never open 8080 or 5432.
+2. RDS PostgreSQL 17, **not publicly accessible**; its security group allows 5432 only from the
+   EC2 security group. Note the RDS endpoint, database, and credentials.
+3. Clone the repo on the instance; create the root `.env` with the production values below
+   (`DB_URL=jdbc:postgresql://<rds-endpoint>:5432/<db>?sslmode=require`, real pepper/encryption
+   key, `COOKIE_SECURE=true`, exact `CORS_ALLOWED_ORIGINS`, Resend sender). Leave
+   `ADMIN_EMAIL`/`ADMIN_PASSWORD` unset.
+4. Point the `Caddyfile` hostname at the instance (DNS A record) — Caddy obtains certificates
+   automatically on first start. Add frontend sites/static serving to the Caddyfile as needed.
+5. `docker compose up -d --build`. Flyway migrates RDS on first boot. The bundled `postgres`
+   service also starts but is unused when `DB_*` point at RDS (stop it with
+   `docker compose stop postgres` if you prefer).
+6. Apply `docs/runbooks/admin-seed.sql` against RDS (psql from the instance or a bastion).
+7. Keep exactly one `api` replica (in-memory rate limiting). Verify the healthcheck:
+   `docker compose ps` shows `api` healthy.
+
 ## Required production environment (backend)
 
 | Variable | Production value |

@@ -75,4 +75,8 @@ Polling is simple and sufficient for approximately 40 teams. Server-Sent Events 
 
 ## Local development
 
-`compose.yaml` starts only PostgreSQL. The backend and each frontend run independently on the host.
+For day-to-day development, `docker compose up -d postgres` starts only PostgreSQL; the backend (`mvn spring-boot:run`) and each frontend run independently on the host.
+
+## Deployment unit (Compose stack)
+
+`compose.yaml` also defines the full deployment stack (added 2026-12-22 for the AWS/EC2 setup): `postgres` + `api` (built from `backend/Dockerfile`, multi-stage Maven → JRE 21, non-root, actuator healthcheck) + `caddy` (ports 80/443, automatic HTTPS, mounts the root `Caddyfile`). The `api` service publishes no ports — only Caddy reaches it, satisfying the "never expose the backend directly" rule. With RDS, set `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` in the root `.env`; the bundled PostgreSQL then remains available but unused. Single `api` replica only (in-memory rate limiting).

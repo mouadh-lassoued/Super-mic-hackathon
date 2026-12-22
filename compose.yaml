@@ -22,5 +22,59 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build: ./backend
+    restart: unless-stopped
+    # No published ports: only Caddy (or the Compose network) may reach the backend.
+    expose:
+      - "8080"
+    environment:
+      # Defaults target the Compose PostgreSQL; set DB_* in the root .env for RDS.
+      DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/${POSTGRES_DB:-super_mario_hackathon}}
+      DB_USERNAME: ${DB_USERNAME:-${POSTGRES_USER:-super_mario}}
+      DB_PASSWORD: ${DB_PASSWORD:-${POSTGRES_PASSWORD:-super_mario_dev}}
+      SERVER_PORT: "8080"
+      FORWARD_HEADERS_STRATEGY: ${FORWARD_HEADERS_STRATEGY:-framework}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5174,http://localhost:5175}
+      TEAM_CODE_PEPPER: ${TEAM_CODE_PEPPER:-dev-only-pepper-replace-with-at-least-32-random-characters}
+      TEAM_CODE_ENCRYPTION_KEY: ${TEAM_CODE_ENCRYPTION_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_SESSION_TIMEOUT: ${ADMIN_SESSION_TIMEOUT:-12h}
+      PARTICIPANT_SESSION_COOKIE_MAX_AGE: ${PARTICIPANT_SESSION_COOKIE_MAX_AGE:-30d}
+      ADMIN_LOGIN_MAX_ATTEMPTS: ${ADMIN_LOGIN_MAX_ATTEMPTS:-10}
+      ADMIN_LOGIN_RATE_LIMIT_WINDOW: ${ADMIN_LOGIN_RATE_LIMIT_WINDOW:-5m}
+      PARTICIPANT_VERIFY_MAX_ATTEMPTS: ${PARTICIPANT_VERIFY_MAX_ATTEMPTS:-100}
+      PARTICIPANT_VERIFY_RATE_LIMIT_WINDOW: ${PARTICIPANT_VERIFY_RATE_LIMIT_WINDOW:-5m}
+      REGISTRATION_MAX_ATTEMPTS: ${REGISTRATION_MAX_ATTEMPTS:-10}
+      REGISTRATION_RATE_LIMIT_WINDOW: ${REGISTRATION_RATE_LIMIT_WINDOW:-5m}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      RESEND_BASE_URL: ${RESEND_BASE_URL:-https://api.resend.com}
+      EMAIL_AUTO_DISPATCH: ${EMAIL_AUTO_DISPATCH:-true}
+      EMAIL_SCHEDULER_ENABLED: ${EMAIL_SCHEDULER_ENABLED:-true}
+      EMAIL_DISPATCH_INTERVAL_MS: ${EMAIL_DISPATCH_INTERVAL_MS:-5000}
+      EMAIL_MAX_ATTEMPTS: ${EMAIL_MAX_ATTEMPTS:-5}
+      EMAIL_RETRY_BASE_DELAY_SECONDS: ${EMAIL_RETRY_BASE_DELAY_SECONDS:-30}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
 volumes:
   postgres-data:
+  caddy-data:
+  caddy-config:

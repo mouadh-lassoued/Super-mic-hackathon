@@ -14,7 +14,8 @@ The platform supports approximately 40 teams during a 24-hour hackathon. All bus
 ├── docs/              Architecture, database, API, security, and roadmap documentation
 │   └── requirements/  Product requirements and project context
 ├── .env.example       Environment variable reference (no real secrets)
-├── compose.yaml       Local PostgreSQL for development and testing
+├── compose.yaml       PostgreSQL for dev; full stack (postgres + api + caddy) for deployment
+├── Caddyfile          Edge proxy / automatic HTTPS for the deployed API hostname
 └── README.md
 ```
 
@@ -79,7 +80,9 @@ docker compose up -d postgres
 docker compose ps
 ```
 
-Stop it with `docker compose down`. Use `docker compose down -v` to remove the local data volume. Local PostgreSQL is only for development and testing; production uses Supabase-hosted PostgreSQL.
+Stop it with `docker compose down`. Use `docker compose down -v` to remove the local data volume. Local PostgreSQL is only for development and testing; production uses hosted PostgreSQL (Supabase or AWS RDS).
+
+The full stack (`docker compose up -d --build`) starts PostgreSQL + the backend image (`backend/Dockerfile`) + Caddy (80/443, automatic HTTPS via the root `Caddyfile`). This is the deployment unit for EC2; see `docs/runbooks/deployment.md`. The `api` service publishes no ports — only Caddy reaches it.
 
 ### 2. Start the backend
 
