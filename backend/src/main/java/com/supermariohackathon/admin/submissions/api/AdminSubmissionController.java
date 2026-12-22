@@ -7,9 +7,7 @@ import com.supermariohackathon.entity.SubmissionStatus;
 import com.supermariohackathon.security.AdminPrincipal;
 import jakarta.validation.Valid;
 import java.util.UUID;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,15 +42,6 @@ public class AdminSubmissionController {
     @GetMapping("/{submissionId}")
     public AdminSubmissionDetailResponse detail(@PathVariable UUID submissionId) {
         return submissionService.detail(submissionId);
-    }
-
-    @GetMapping("/{submissionId}/files/{fileId}/download-url")
-    public ResponseEntity<DownloadUrlResponse> downloadUrl(
-            @PathVariable UUID submissionId, @PathVariable UUID fileId) {
-        DownloadUrlResponse response = submissionService.downloadUrl(submissionId, fileId);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(response);
     }
 
     @PostMapping("/{submissionId}/reviews")

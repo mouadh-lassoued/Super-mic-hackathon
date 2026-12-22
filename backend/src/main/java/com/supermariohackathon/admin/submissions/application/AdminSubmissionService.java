@@ -3,37 +3,35 @@ package com.supermariohackathon.admin.submissions.application;
 import com.supermariohackathon.admin.audit.AuditLogWriter;
 import com.supermariohackathon.admin.submissions.api.AdminSubmissionDetailResponse;
 import com.supermariohackathon.admin.submissions.api.AdminSubmissionSummaryResponse;
-import com.supermariohackathon.admin.submissions.api.DownloadUrlResponse;
 import com.supermariohackathon.admin.submissions.api.ReviewRequest;
 import com.supermariohackathon.admin.submissions.api.ReviewResponse;
 import com.supermariohackathon.admin.submissions.api.SubmissionVersionSummary;
 import com.supermariohackathon.admin.team.api.PageResponse;
-import com.supermariohackathon.config.StorageProperties;
 import com.supermariohackathon.entity.PhaseCode;
 import com.supermariohackathon.entity.ReviewDecision;
 import com.supermariohackathon.entity.Submission;
-import com.supermariohackathon.entity.SubmissionFile;
+import com.supermariohackathon.entity.SubmissionGenericLink;
 import com.supermariohackathon.entity.SubmissionLink;
 import com.supermariohackathon.entity.SubmissionReview;
 import com.supermariohackathon.entity.SubmissionStatus;
+import com.supermariohackathon.entity.SubmissionText;
 import com.supermariohackathon.entity.Team;
+import com.supermariohackathon.entity.TextBlock;
 import com.supermariohackathon.exception.ApiException;
 import com.supermariohackathon.participant.auth.api.TeamSummary;
-import com.supermariohackathon.participant.submissions.api.SubmissionFileSummary;
+import com.supermariohackathon.participant.submissions.api.GenericLink;
 import com.supermariohackathon.participant.submissions.api.SubmissionLinkSummary;
 import com.supermariohackathon.participant.submissions.api.SubmissionReviewSummary;
-import com.supermariohackathon.repository.SubmissionFileRepository;
+import com.supermariohackathon.repository.SubmissionGenericLinkRepository;
 import com.supermariohackathon.repository.SubmissionLinkRepository;
 import com.supermariohackathon.repository.SubmissionRepository;
 import com.supermariohackathon.repository.SubmissionReviewRepository;
+import com.supermariohackathon.repository.SubmissionTextRepository;
 import com.supermariohackathon.repository.TeamRepository;
 import com.supermariohackathon.security.AdminPrincipal;
-import com.supermariohackathon.storage.FileStorage;
-import com.supermariohackathon.storage.StorageException;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -55,33 +53,29 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminSubmissionService {
 
     private static final int MAX_PAGE_SIZE = 100;
-    private static final Duration DEFAULT_SIGNED_URL_TTL = Duration.ofSeconds(60);
 
     private final SubmissionRepository submissionRepository;
-    private final SubmissionFileRepository submissionFileRepository;
+    private final SubmissionTextRepository submissionTextRepository;
     private final SubmissionLinkRepository submissionLinkRepository;
+    private final SubmissionGenericLinkRepository submissionGenericLinkRepository;
     private final SubmissionReviewRepository submissionReviewRepository;
     private final TeamRepository teamRepository;
-    private final FileStorage fileStorage;
-    private final StorageProperties storageProperties;
     private final AuditLogWriter auditLogWriter;
 
     public AdminSubmissionService(
             SubmissionRepository submissionRepository,
-            SubmissionFileRepository submissionFileRepository,
+            SubmissionTextRepository submissionTextRepository,
             SubmissionLinkRepository submissionLinkRepository,
+            SubmissionGenericLinkRepository submissionGenericLinkRepository,
             SubmissionReviewRepository submissionReviewRepository,
             TeamRepository teamRepository,
-            FileStorage fileStorage,
-            StorageProperties storageProperties,
             AuditLogWriter auditLogWriter) {
         this.submissionRepository = submissionRepository;
-        this.submissionFileRepository = submissionFileRepository;
+        this.submissionTextRepository = submissionTextRepository;
         this.submissionLinkRepository = submissionLinkRepository;
+        this.submissionGenericLinkRepository = submissionGenericLinkRepository;
         this.submissionReviewRepository = submissionReviewRepository;
         this.teamRepository = teamRepository;
-        this.fileStorage = fileStorage;
-        this.storageProperties = storageProperties;
         this.auditLogWriter = auditLogWriter;
     }
 
@@ -165,8 +159,10 @@ public class AdminSubmissionService {
                 .orElseThrow(this::submissionNotFound);
         Team team = teamRepository.findById(submission.getTeamId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TEAM_NOT_FOUND", "Team not found"));
-        List<SubmissionFile> files = submissionFileRepository.findBySubmissionId(submissionId);
+        List<SubmissionText> texts = submissionTextRepository.findBySubmissionId(submissionId);
         List<SubmissionLink> links = submissionLinkRepository.findBySubmissionId(submissionId);
+        List<SubmissionGenericLink> genericLinks =
+                submissionGenericLinkRepository.findBySubmissionIdOrderByPositionAsc(submissionId);
         SubmissionReview review = submissionReviewRepository.findBySubmissionId(submissionId).orElse(null);
 
         List<Submission> versions = submissionRepository.findByTeamIdAndPhaseCodeOrderByVersionNumberDesc(
@@ -190,33 +186,11 @@ public class AdminSubmissionService {
                 submission.getVersionNumber(),
                 submission.getStatus(),
                 submission.getSubmittedAt(),
-                files.stream().map(this::toFileSummary).toList(),
+                toTextMap(submission.getPhaseCode(), texts),
                 links.stream().map(this::toLinkSummary).toList(),
+                genericLinks.stream().map(this::toGenericLinkSummary).toList(),
                 toReviewSummary(review),
                 versionSummaries);
-    }
-
-    @Transactional(readOnly = true)
-    public DownloadUrlResponse downloadUrl(UUID submissionId, UUID fileId) {
-        submissionRepository.findById(submissionId).orElseThrow(this::submissionNotFound);
-        SubmissionFile file = submissionFileRepository.findByIdAndSubmissionId(fileId, submissionId)
-                .orElseThrow(() -> new ApiException(
-                        HttpStatus.NOT_FOUND, "FILE_NOT_FOUND", "Submission file not found"));
-        Duration ttl = storageProperties.signedUrlTtl() == null
-                ? DEFAULT_SIGNED_URL_TTL
-                : storageProperties.signedUrlTtl();
-        try {
-            FileStorage.DownloadUrl downloadUrl = fileStorage.downloadUrl(
-                    file.getStorageBucket(),
-                    file.getStorageKey(),
-                    file.getOriginalFilename(),
-                    file.getMimeType(),
-                    ttl);
-            return new DownloadUrlResponse(downloadUrl.url(), downloadUrl.expiresAt());
-        } catch (StorageException exception) {
-            throw new ApiException(
-                    HttpStatus.INTERNAL_SERVER_ERROR, "STORAGE_ERROR", "Unable to create a download URL");
-        }
     }
 
     @Transactional
@@ -290,19 +264,25 @@ public class AdminSubmissionService {
         }
     }
 
-    private SubmissionFileSummary toFileSummary(SubmissionFile file) {
-        return new SubmissionFileSummary(
-                file.getId(),
-                file.getFileRole(),
-                file.getOriginalFilename(),
-                file.getMimeType(),
-                file.getSizeBytes(),
-                file.getSha256(),
-                file.getUploadedAt());
+    private Map<String, String> toTextMap(String phaseCode, List<SubmissionText> texts) {
+        Map<TextBlock, String> contentByBlock = texts.stream()
+                .collect(Collectors.toMap(SubmissionText::getBlockKey, SubmissionText::getContent));
+        Map<String, String> textMap = new LinkedHashMap<>();
+        for (TextBlock block : TextBlock.forPhase(PhaseCode.valueOf(phaseCode))) {
+            String content = contentByBlock.get(block);
+            if (content != null) {
+                textMap.put(block.name(), content);
+            }
+        }
+        return textMap;
     }
 
     private SubmissionLinkSummary toLinkSummary(SubmissionLink link) {
         return new SubmissionLinkSummary(link.getLinkType(), link.getImplementationKind(), link.getUrl());
+    }
+
+    private GenericLink toGenericLinkSummary(SubmissionGenericLink link) {
+        return new GenericLink(link.getLabel(), link.getUrl());
     }
 
     private SubmissionReviewSummary toReviewSummary(SubmissionReview review) {

@@ -1,35 +1,68 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { participantApi } from '../api/participant'
-import type { ControllablePhase, LinksPayload, ParticipantMeResponse, SubmissionResponse } from '../api/types'
+import type {
+  ControllablePhase,
+  GenericLink,
+  LinksPayload,
+  ParticipantMeResponse,
+  SubmissionPayload,
+  SubmissionResponse,
+} from '../api/types'
+
+type TextBlockDef = { key: string; label: string }
+
+const TEXT_BLOCKS: Record<ControllablePhase, TextBlockDef[]> = {
+  PROBLEM: [
+    { key: 'PROBLEM', label: '1. Quel est le problème que vous essayez de résoudre ?' },
+    { key: 'REFRAMED_QUESTION', label: '2. Reformulez le problème sous forme de question.' },
+    { key: 'OPTIMAL_IMPACT', label: '3. Quel est l’impact optimal que vous espérez produire ?' },
+    { key: 'POSSIBLE_SOLUTIONS', label: '4. Quelles sont les solutions possibles à ce problème ?' },
+    {
+      key: 'CONTEXT_CONSTRAINTS',
+      label: '5. Notez le contexte et les contraintes auxquels vous êtes confrontés.',
+    },
+    { key: 'PITCH', label: '6. Pitchez votre problématique en un paragraphe (4 lignes maximum).' },
+  ],
+  IDEATE_BUILD: [
+    {
+      key: 'MVP',
+      label: '1. Quelle solution minimale (MVP) pourriez-vous livrer en 24 h et sans budget ?',
+    },
+    {
+      key: 'SDG_INTERSECTION',
+      label: '2. À l’intersection de quels 3 ODD (Objectifs de Développement Durable) se situe votre projet, et pourquoi ?',
+    },
+    {
+      key: 'WRITTEN_PITCH',
+      label: '3. Présentez votre solution sous forme de pitch écrit (problème, solution, valeur ajoutée).',
+    },
+    {
+      key: 'FEASIBILITY_TIMELINE',
+      label: '4. Votre idée est-elle réaliste selon vous ? Quel délai moyen faut-il pour la transformer en startup ?',
+    },
+  ],
+  PITCH: [{ key: 'PITCH', label: 'Votre pitch (texte).' }],
+}
 
 const INSTRUCTIONS: Record<ControllablePhase, { title: string; deliverables: string[] }> = {
   PROBLEM: {
     title: 'PROBLÉMATIQUE',
-    deliverables: [
-      'Un document PDF répondant aux questions suivantes :',
-      '1. Quel est le problème que vous essayez de résoudre ?',
-      '2. Reformulez le problème sous forme de question.',
-      '3. Quel est l’impact optimal que vous espérez produire ?',
-      '4. Quelles sont les solutions possibles à ce problème ?',
-      '5. Notez le contexte et les contraintes auxquels vous êtes confrontés.',
-      '6. Pitchez votre problématique en un paragraphe (4 lignes maximum).',
-    ],
+    deliverables: ['Répondez aux six questions ci-dessous dans les blocs de texte.'],
   },
   IDEATE_BUILD: {
     title: 'IDÉATION, MVP ET IMPLÉMENTATION',
     deliverables: [
-      'Un document PDF répondant aux questions suivantes :',
-      '1. Quelle solution minimale (MVP) pourriez-vous livrer en 24 h et sans budget ?',
-      '2. À l’intersection de quels 3 ODD (Objectifs de Développement Durable) se situe votre projet, et pourquoi ?',
-      '3. Présentez votre solution sous forme de pitch écrit (problème, solution, valeur ajoutée).',
-      '4. Votre idée est-elle réaliste selon vous ? Quel délai moyen faut-il pour la transformer en startup ?',
-      'Et les cinq liens obligatoires ci-dessous.',
+      'Répondez aux quatre questions ci-dessous dans les blocs de texte,',
+      'et fournissez les cinq liens obligatoires.',
     ],
   },
   PITCH: {
     title: 'PITCH',
-    deliverables: ['Votre Pitch Deck (fichier PDF).'],
+    deliverables: [
+      'Rédigez votre pitch dans le bloc de texte.',
+      'Vous pouvez ajouter des liens (deck, vidéo, page du projet…).',
+    ],
   },
 }
 
@@ -40,6 +73,8 @@ const LINK_LABELS: Record<Exclude<keyof LinksPayload, 'IMPLEMENTATION'>, string>
   INSTAGRAM: 'Instagram (avec une vidéo déjà publiée)',
 }
 
+const MAX_GENERIC_LINKS = 10
+
 type Props = {
   phase: ControllablePhase
   me: ParticipantMeResponse
@@ -49,7 +84,7 @@ type Props = {
 export default function PhaseRoom({ phase, me, onChanged }: Props) {
   const [submissions, setSubmissions] = useState<SubmissionResponse[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [file, setFile] = useState<File | null>(null)
+  const [texts, setTexts] = useState<Record<string, string>>({})
   const [links, setLinks] = useState({
     BMC_CANVA: '',
     GRAPHIC_CHARTER: '',
@@ -58,11 +93,13 @@ export default function PhaseRoom({ phase, me, onChanged }: Props) {
   })
   const [implementationKind, setImplementationKind] = useState<'GITHUB' | 'VIDEO'>('GITHUB')
   const [implementationUrl, setImplementationUrl] = useState('')
+  const [genericLinks, setGenericLinks] = useState<Array<{ label: string; url: string }>>([])
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
 
   const unlocked = me.phases[phase].unlocked
+  const blocks = TEXT_BLOCKS[phase]
 
   const load = useCallback(async () => {
     try {
@@ -86,29 +123,48 @@ export default function PhaseRoom({ phase, me, onChanged }: Props) {
     event.preventDefault()
     setSubmitError(null)
     setSuccess(null)
-    if (!file) {
-      setSubmitError('Choose a PDF file to submit.')
-      return
+    const trimmedTexts: Record<string, string> = {}
+    for (const block of blocks) {
+      const value = (texts[block.key] ?? '').trim()
+      if (!value) {
+        setSubmitError('All text blocks are required.')
+        return
+      }
+      trimmedTexts[block.key] = value
     }
-    let payload: LinksPayload | undefined
+    const payload: SubmissionPayload = { texts: trimmedTexts }
     if (phase === 'IDEATE_BUILD') {
       if (Object.values(links).some((value) => !value.trim()) || !implementationUrl.trim()) {
         setSubmitError('All five links are required.')
         return
       }
-      payload = {
+      payload.links = {
         BMC_CANVA: links.BMC_CANVA.trim(),
         IMPLEMENTATION: { kind: implementationKind, url: implementationUrl.trim() },
         GRAPHIC_CHARTER: links.GRAPHIC_CHARTER.trim(),
         MARKETING_PLAN: links.MARKETING_PLAN.trim(),
         INSTAGRAM: links.INSTAGRAM.trim(),
       }
+    } else {
+      const cleaned: GenericLink[] = []
+      for (const row of genericLinks) {
+        const url = row.url.trim()
+        const label = row.label.trim()
+        if (!url && !label) continue
+        if (!url) {
+          setSubmitError('Every link needs a URL.')
+          return
+        }
+        cleaned.push({ label: label || null, url })
+      }
+      if (cleaned.length > 0) payload.genericLinks = cleaned
     }
     setSubmitting(true)
     try {
-      const created = await participantApi.submit(phase, file, payload)
+      const created = await participantApi.submit(phase, payload)
       setSuccess(`Version ${created.versionNumber} submitted — pending review.`)
-      setFile(null)
+      setTexts({})
+      setGenericLinks([])
       await load()
       onChanged()
     } catch (caught) {
@@ -152,14 +208,19 @@ export default function PhaseRoom({ phase, me, onChanged }: Props) {
 
           {canSubmit ? (
             <form className="submit-form" onSubmit={handleSubmit}>
-              <label className="field">
-                <span>PDF file</span>
-                <input
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                />
-              </label>
+              {blocks.map((block) => (
+                <label className="field" key={block.key}>
+                  <span>{block.label}</span>
+                  <textarea
+                    rows={4}
+                    maxLength={10000}
+                    value={texts[block.key] ?? ''}
+                    onChange={(event) =>
+                      setTexts((current) => ({ ...current, [block.key]: event.target.value }))
+                    }
+                  />
+                </label>
+              ))}
 
               {phase === 'IDEATE_BUILD' && (
                 <div className="links">
@@ -193,6 +254,56 @@ export default function PhaseRoom({ phase, me, onChanged }: Props) {
                       onChange={(event) => setImplementationUrl(event.target.value)}
                     />
                   </label>
+                </div>
+              )}
+
+              {phase !== 'IDEATE_BUILD' && (
+                <div className="links">
+                  {genericLinks.map((row, index) => (
+                    <div className="field" key={index}>
+                      <input
+                        type="text"
+                        aria-label={`Generic link ${index + 1} label`}
+                        value={row.label}
+                        maxLength={100}
+                        placeholder="Label (optional)"
+                        onChange={(event) =>
+                          setGenericLinks((current) =>
+                            current.map((item, itemIndex) =>
+                              itemIndex === index ? { ...item, label: event.target.value } : item))
+                        }
+                      />
+                      <input
+                        type="url"
+                        aria-label={`Generic link ${index + 1} URL`}
+                        value={row.url}
+                        placeholder="https://…"
+                        onChange={(event) =>
+                          setGenericLinks((current) =>
+                            current.map((item, itemIndex) =>
+                              itemIndex === index ? { ...item, url: event.target.value } : item))
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          setGenericLinks((current) => current.filter((_, itemIndex) => itemIndex !== index))
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  {genericLinks.length < MAX_GENERIC_LINKS && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setGenericLinks((current) => [...current, { label: '', url: '' }])}
+                    >
+                      Add a link
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -231,11 +342,25 @@ export default function PhaseRoom({ phase, me, onChanged }: Props) {
                 </span>
                 <span className="muted">{new Date(submission.submittedAt).toLocaleString()}</span>
               </div>
-              {submission.files.map((submissionFile) => (
-                <p key={submissionFile.id} className="muted">
-                  {submissionFile.originalFilename} ({Math.ceil(submissionFile.sizeBytes / 1024)} KB)
-                </p>
-              ))}
+              {TEXT_BLOCKS[submission.phaseCode].map((block) =>
+                submission.texts[block.key] ? (
+                  <p key={block.key} className="submission-text">
+                    <strong>{block.label}</strong>
+                    <br />
+                    {submission.texts[block.key]}
+                  </p>
+                ) : null,
+              )}
+              {submission.genericLinks.length > 0 && (
+                <ul className="plain-list">
+                  {submission.genericLinks.map((link) => (
+                    <li key={link.url}>
+                      {link.label ? `${link.label}: ` : ''}
+                      <a href={link.url} target="_blank" rel="noopener noreferrer">{link.url}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {submission.review?.decision === 'REJECTED' && (
                 <p className="rejection-note">
                   Organizer note: {submission.review.rejectionNote ?? '—'}

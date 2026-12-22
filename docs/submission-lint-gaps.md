@@ -2,6 +2,8 @@
 
 Rules from the proposed `submit-cli` spec (pasted 2026-12-22) that the platform's submission mechanism does **not** enforce, and why. The spec is unconfirmed material; the confirmed requirements in `docs/requirements/` remain authoritative. Nothing below was implemented.
 
+> **Historical note (M9, 2026-12-22):** this analysis describes the PDF-upload mechanism, which the owner has since replaced with structured text blocks + links (see [milestone-9-text-submissions.md](milestone-9-text-submissions.md)). The six Phase 1 blocks are now required text fields (structural enforcement of rule #1's layout, not its content). All content/semantic rules below remain manual admin review.
+
 ## Not enforced — content/semantic rules (manual admin review covers them)
 
 | # | Rule from the spec | Why it is not enforced |

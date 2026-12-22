@@ -366,7 +366,7 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
         <h3>Danger zone</h3>
         <p className="hint">
           Deleting a team permanently removes its members, phase access, participant sessions,
-          scores, and all submissions with their files and reviews. This cannot be undone.
+          scores, and all submissions with their texts, links, and reviews. This cannot be undone.
         </p>
         <button type="button" className="danger" disabled={busy} onClick={() => setConfirmingDelete(true)}>
           Delete team
@@ -411,8 +411,8 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
             <h3>Delete {team.name}?</h3>
             <p>
               This permanently deletes the team, its {team.memberCount} members, all submissions
-              and uploaded files, scores, and participant sessions. The action is recorded in the
-              audit log.
+              with their texts and links, scores, and participant sessions. The action is recorded
+              in the audit log.
             </p>
             <div className="actions">
               <button

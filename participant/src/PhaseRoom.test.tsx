@@ -30,17 +30,49 @@ function submission(overrides: Partial<SubmissionResponse>): SubmissionResponse 
     versionNumber: 1,
     status: 'PENDING_REVIEW',
     submittedAt: '2026-01-01T10:00:00Z',
-    files: [],
+    texts: {},
     links: [],
+    genericLinks: [],
     review: null,
     ...overrides,
   }
 }
 
-function chooseFile() {
-  const file = new File(['%PDF-1.4 test'], 'problem.pdf', { type: 'application/pdf' })
-  fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [file] } })
-  return file
+const PROBLEM_LABELS = [
+  /Quel est le problème/,
+  /Reformulez le problème/,
+  /impact optimal/,
+  /solutions possibles/,
+  /contexte et les contraintes/,
+  /Pitchez votre problématique/,
+]
+
+const PROBLEM_KEYS = [
+  'PROBLEM',
+  'REFRAMED_QUESTION',
+  'OPTIMAL_IMPACT',
+  'POSSIBLE_SOLUTIONS',
+  'CONTEXT_CONSTRAINTS',
+  'PITCH',
+]
+
+const IDEATE_LABELS = [
+  /solution minimale \(MVP\)/,
+  /3 ODD/,
+  /pitch écrit/,
+  /réaliste selon vous/,
+]
+
+const IDEATE_KEYS = ['MVP', 'SDG_INTERSECTION', 'WRITTEN_PITCH', 'FEASIBILITY_TIMELINE']
+
+function fillTexts(labels: RegExp[], keys: string[]) {
+  const texts: Record<string, string> = {}
+  labels.forEach((label, index) => {
+    const value = `Réponse ${keys[index]}`
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    texts[keys[index]] = value
+  })
+  return texts
 }
 
 describe('PhaseRoom', () => {
@@ -52,34 +84,34 @@ describe('PhaseRoom', () => {
   it('shows a locked banner and no submission form when the phase is locked', async () => {
     render(<PhaseRoom phase="PROBLEM" me={me(false)} onChanged={vi.fn()} />)
     expect(await screen.findByText(/locked by the organizers/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('PDF file')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Quel est le problème/)).not.toBeInTheDocument()
   })
 
-  it('requires a file before submitting', async () => {
+  it('requires all text blocks before submitting', async () => {
     render(<PhaseRoom phase="PROBLEM" me={me(true)} onChanged={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Submit' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a PDF file')
+    expect(await screen.findByRole('alert')).toHaveTextContent('All text blocks are required')
     expect(mockedSubmit).not.toHaveBeenCalled()
   })
 
-  it('submits a PDF and refreshes state', async () => {
+  it('submits the six PROBLEM text blocks and refreshes state', async () => {
     const onChanged = vi.fn()
     mockedSubmit.mockResolvedValue(submission({}))
     render(<PhaseRoom phase="PROBLEM" me={me(true)} onChanged={onChanged} />)
     await screen.findByRole('button', { name: 'Submit' })
-    const file = chooseFile()
+    const texts = fillTexts(PROBLEM_LABELS, PROBLEM_KEYS)
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
-    await waitFor(() => expect(mockedSubmit).toHaveBeenCalledWith('PROBLEM', file, undefined))
+    await waitFor(() => expect(mockedSubmit).toHaveBeenCalledWith('PROBLEM', { texts }))
     expect(await screen.findByRole('status')).toHaveTextContent('Version 1 submitted')
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 
-  it('requires all five links for IDEATE_BUILD and sends the links payload', async () => {
+  it('requires all five links for IDEATE_BUILD and sends texts plus links', async () => {
     mockedSubmissions.mockResolvedValue([])
     mockedSubmit.mockResolvedValue(submission({ phaseCode: 'IDEATE_BUILD' }))
     render(<PhaseRoom phase="IDEATE_BUILD" me={me(true)} onChanged={vi.fn()} />)
     await screen.findByRole('button', { name: 'Submit' })
-    chooseFile()
+    const texts = fillTexts(IDEATE_LABELS, IDEATE_KEYS)
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('All five links are required')
 
@@ -100,12 +132,37 @@ describe('PhaseRoom', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await waitFor(() =>
-      expect(mockedSubmit).toHaveBeenCalledWith('IDEATE_BUILD', expect.any(File), {
-        BMC_CANVA: 'https://canva.com/x/view',
-        IMPLEMENTATION: { kind: 'GITHUB', url: 'https://github.com/team/project' },
-        GRAPHIC_CHARTER: 'https://charter.example.com',
-        MARKETING_PLAN: 'https://plan.example.com',
-        INSTAGRAM: 'https://instagram.com/team',
+      expect(mockedSubmit).toHaveBeenCalledWith('IDEATE_BUILD', {
+        texts,
+        links: {
+          BMC_CANVA: 'https://canva.com/x/view',
+          IMPLEMENTATION: { kind: 'GITHUB', url: 'https://github.com/team/project' },
+          GRAPHIC_CHARTER: 'https://charter.example.com',
+          MARKETING_PLAN: 'https://plan.example.com',
+          INSTAGRAM: 'https://instagram.com/team',
+        },
+      }),
+    )
+  })
+
+  it('submits PITCH text with optional generic links', async () => {
+    mockedSubmit.mockResolvedValue(submission({ phaseCode: 'PITCH' }))
+    render(<PhaseRoom phase="PITCH" me={me(true)} onChanged={vi.fn()} />)
+    fireEvent.change(await screen.findByLabelText(/Votre pitch/), {
+      target: { value: 'Notre pitch final.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add a link' }))
+    fireEvent.change(screen.getByLabelText('Generic link 1 label'), {
+      target: { value: 'Deck' },
+    })
+    fireEvent.change(screen.getByLabelText('Generic link 1 URL'), {
+      target: { value: 'https://deck.example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    await waitFor(() =>
+      expect(mockedSubmit).toHaveBeenCalledWith('PITCH', {
+        texts: { PITCH: 'Notre pitch final.' },
+        genericLinks: [{ label: 'Deck', url: 'https://deck.example.com' }],
       }),
     )
   })
@@ -114,7 +171,7 @@ describe('PhaseRoom', () => {
     mockedSubmissions.mockResolvedValue([submission({})])
     render(<PhaseRoom phase="PROBLEM" me={me(true)} onChanged={vi.fn()} />)
     expect(await screen.findByText('Your submission is awaiting review by the organizers.')).toBeInTheDocument()
-    expect(screen.queryByLabelText('PDF file')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Quel est le problème/)).not.toBeInTheDocument()
   })
 
   it('offers a new version after a rejection that allows resubmission', async () => {

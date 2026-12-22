@@ -9,11 +9,10 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/participant/phases/{phaseCode}/submissions")
@@ -32,13 +31,12 @@ public class ParticipantSubmissionController {
         return submissionService.list(principal.teamId(), phaseCode);
     }
 
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ParticipantSubmissionResponse submit(
             @PathVariable String phaseCode,
-            @RequestParam("file") MultipartFile file,
-            @RequestParam(value = "links", required = false) String links,
+            @RequestBody SubmissionRequest request,
             @AuthenticationPrincipal ParticipantPrincipal principal) {
-        return submissionService.submit(principal, phaseCode, file, links);
+        return submissionService.submit(principal, phaseCode, request);
     }
 }

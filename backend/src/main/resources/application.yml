@@ -22,10 +22,6 @@ spring:
       initialize-schema: never
   jackson:
     time-zone: UTC
-  servlet:
-    multipart:
-      max-file-size: ${STORAGE_MAX_FILE_SIZE:20MB}
-      max-request-size: ${STORAGE_MAX_REQUEST_SIZE:21MB}
 
 server:
   port: ${SERVER_PORT:8080}
@@ -52,7 +48,7 @@ management:
 
 app:
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174,http://localhost:5175}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5174,http://localhost:5175}
   security:
     team-code-pepper: ${TEAM_CODE_PEPPER:}
     team-code-encryption-key: ${TEAM_CODE_ENCRYPTION_KEY:}
@@ -66,14 +62,6 @@ app:
     participant-verify-rate-limit-window: ${PARTICIPANT_VERIFY_RATE_LIMIT_WINDOW:5m}
     registration-max-attempts: ${REGISTRATION_MAX_ATTEMPTS:10}
     registration-rate-limit-window: ${REGISTRATION_RATE_LIMIT_WINDOW:5m}
-  storage:
-    provider: ${STORAGE_PROVIDER:local}
-    local-root-dir: ${STORAGE_LOCAL_ROOT_DIR:data/uploads}
-    max-file-size: ${STORAGE_MAX_FILE_SIZE:20MB}
-    supabase-project-url: ${SUPABASE_PROJECT_URL:}
-    supabase-service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
-    bucket: ${SUPABASE_STORAGE_BUCKET:submissions}
-    signed-url-ttl: ${SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS:60s}
   email:
     resend-api-key: ${RESEND_API_KEY:}
     from-address: ${RESEND_FROM_EMAIL:}

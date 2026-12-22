@@ -10,38 +10,34 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.supermariohackathon.entity.Admin;
 import com.supermariohackathon.entity.EmailDelivery;
-import com.supermariohackathon.entity.FileRole;
 import com.supermariohackathon.entity.LinkType;
 import com.supermariohackathon.entity.PhaseCode;
 import com.supermariohackathon.entity.PhaseScore;
 import com.supermariohackathon.entity.ReviewDecision;
 import com.supermariohackathon.entity.Submission;
-import com.supermariohackathon.entity.SubmissionFile;
+import com.supermariohackathon.entity.SubmissionGenericLink;
 import com.supermariohackathon.entity.SubmissionLink;
 import com.supermariohackathon.entity.SubmissionReview;
+import com.supermariohackathon.entity.SubmissionText;
 import com.supermariohackathon.entity.Team;
 import com.supermariohackathon.entity.TeamMember;
 import com.supermariohackathon.entity.TeamPhaseAccess;
+import com.supermariohackathon.entity.TextBlock;
 import com.supermariohackathon.participant.auth.application.ParticipantSessionService;
 import com.supermariohackathon.repository.AdminRepository;
 import com.supermariohackathon.repository.EmailDeliveryRepository;
 import com.supermariohackathon.repository.PhaseScoreRepository;
-import com.supermariohackathon.repository.SubmissionFileRepository;
+import com.supermariohackathon.repository.SubmissionGenericLinkRepository;
 import com.supermariohackathon.repository.SubmissionLinkRepository;
 import com.supermariohackathon.repository.SubmissionRepository;
 import com.supermariohackathon.repository.SubmissionReviewRepository;
+import com.supermariohackathon.repository.SubmissionTextRepository;
 import com.supermariohackathon.repository.TeamMemberRepository;
 import com.supermariohackathon.repository.TeamPhaseAccessRepository;
 import com.supermariohackathon.repository.TeamRepository;
 import com.supermariohackathon.security.RateLimitService;
-import com.supermariohackathon.storage.FileStorage;
 import jakarta.servlet.http.Cookie;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,20 +72,6 @@ class TeamDeletionIntegrationTest {
 
     private static final String ADMIN_EMAIL = "admin@example.com";
     private static final String ADMIN_PASSWORD = "correct-password";
-    private static final String BUCKET = "submissions";
-    private static final byte[] PDF_BYTES =
-            "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
-                    .getBytes(StandardCharsets.US_ASCII);
-
-    private static final Path STORAGE_ROOT;
-
-    static {
-        try {
-            STORAGE_ROOT = Files.createTempDirectory("mario-team-deletion-test");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-    }
 
     @Container
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
@@ -119,10 +101,13 @@ class TeamDeletionIntegrationTest {
     private SubmissionRepository submissionRepository;
 
     @Autowired
-    private SubmissionFileRepository submissionFileRepository;
+    private SubmissionTextRepository submissionTextRepository;
 
     @Autowired
     private SubmissionLinkRepository submissionLinkRepository;
+
+    @Autowired
+    private SubmissionGenericLinkRepository submissionGenericLinkRepository;
 
     @Autowired
     private SubmissionReviewRepository submissionReviewRepository;
@@ -132,9 +117,6 @@ class TeamDeletionIntegrationTest {
 
     @Autowired
     private ParticipantSessionService participantSessionService;
-
-    @Autowired
-    private FileStorage fileStorage;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -151,7 +133,6 @@ class TeamDeletionIntegrationTest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("app.storage.local-root-dir", STORAGE_ROOT::toString);
     }
 
     @BeforeEach
@@ -165,13 +146,12 @@ class TeamDeletionIntegrationTest {
     }
 
     @Test
-    void deletesTeamWithAllRelatedDataAndStorageFiles() throws Exception {
+    void deletesTeamWithAllRelatedData() throws Exception {
         Team team = seedTeam("Team Doomed");
         String sessionToken = participantSessionService.create(team.getId());
         UUID sessionId = jdbcTemplate.queryForObject(
                 "SELECT id FROM participant_sessions WHERE team_id = ?::uuid", UUID.class, team.getId());
-        String storageKey = "teams/" + team.getId() + "/PROBLEM/test-file.pdf";
-        seedSubmission(team.getId(), sessionId, storageKey);
+        seedSubmission(team.getId(), sessionId);
         phaseScoreRepository.saveAndFlush(new PhaseScore(team.getId(), PhaseCode.PROBLEM, BigDecimal.TEN, adminId));
         TeamMember member = teamMemberRepository.findByTeamIdOrderByCreatedAtAscIdAsc(team.getId()).get(0);
         emailDeliveryRepository.saveAndFlush(
@@ -192,13 +172,13 @@ class TeamDeletionIntegrationTest {
                     "SELECT count(*) FROM " + table + " WHERE team_id = ?::uuid", Integer.class, team.getId());
             assertThat(count).as(table).isZero();
         }
-        for (String table : List.of("submission_files", "submission_links", "submission_reviews")) {
+        for (String table : List.of(
+                "submission_texts", "submission_links", "submission_generic_links", "submission_reviews")) {
             Integer count = jdbcTemplate.queryForObject(
                     "SELECT count(*) FROM " + table + " WHERE submission_id = ?::uuid",
                     Integer.class, submissionIds.get(0));
             assertThat(count).as(table).isZero();
         }
-        assertThat(Files.exists(STORAGE_ROOT.resolve(BUCKET).resolve(storageKey))).isFalse();
 
         Map<String, Object> audit = jdbcTemplate.queryForMap(
                 "SELECT actor_admin_id, old_value->>'name' AS name, metadata->>'submissionCount' AS submission_count "
@@ -254,21 +234,15 @@ class TeamDeletionIntegrationTest {
         assertThat(teamRepository.findById(team.getId())).isPresent();
     }
 
-    private void seedSubmission(UUID teamId, UUID sessionId, String storageKey) {
+    private void seedSubmission(UUID teamId, UUID sessionId) {
         Submission submission = new Submission(teamId, PhaseCode.PROBLEM, 1, sessionId);
         submissionRepository.saveAndFlush(submission);
-        fileStorage.store(BUCKET, storageKey, PDF_BYTES, "application/pdf");
-        submissionFileRepository.saveAndFlush(new SubmissionFile(
-                submission.getId(),
-                FileRole.PROBLEM_PDF,
-                BUCKET,
-                storageKey,
-                "problem.pdf",
-                "application/pdf",
-                PDF_BYTES.length,
-                "sha256-test"));
+        submissionTextRepository.saveAndFlush(new SubmissionText(
+                submission.getId(), TextBlock.PROBLEM, "Le problème que nous résolvons."));
         submissionLinkRepository.saveAndFlush(new SubmissionLink(
                 submission.getId(), LinkType.BMC_CANVA, null, "https://canva.com/x/view"));
+        submissionGenericLinkRepository.saveAndFlush(new SubmissionGenericLink(
+                submission.getId(), "Deck", "https://deck.example.com", 0));
         submissionReviewRepository.saveAndFlush(new SubmissionReview(
                 submission.getId(), adminId, ReviewDecision.REJECTED, "note", true));
     }
@@ -319,8 +293,9 @@ class TeamDeletionIntegrationTest {
         jdbcTemplate.execute("DELETE FROM audit_logs");
         jdbcTemplate.execute("DELETE FROM phase_scores");
         jdbcTemplate.execute("DELETE FROM submission_reviews");
+        jdbcTemplate.execute("DELETE FROM submission_texts");
         jdbcTemplate.execute("DELETE FROM submission_links");
-        jdbcTemplate.execute("DELETE FROM submission_files");
+        jdbcTemplate.execute("DELETE FROM submission_generic_links");
         jdbcTemplate.execute("DELETE FROM submissions");
         jdbcTemplate.execute("DELETE FROM spring_session_attributes");
         jdbcTemplate.execute("DELETE FROM spring_session");

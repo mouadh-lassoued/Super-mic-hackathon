@@ -98,19 +98,25 @@ Admin sessions are stored server-side in Spring Session JDBC tables (`SPRING_SES
 - Partial unique index on `(team_id, phase_code)` where status is `PENDING_REVIEW` or `APPROVED`.
 - Indexes: `(team_id, phase_code, version_number DESC)`, `(status)`, `(submitted_at)`, `(phase_code, status)`.
 
-### `submission_files`
+### `submission_texts` (M9, replaces `submission_files`)
 
 - `id UUID PRIMARY KEY`
 - `submission_id UUID NOT NULL REFERENCES submissions(id) ON DELETE CASCADE`
-- `file_role VARCHAR(30) NOT NULL CHECK (file_role IN ('PROBLEM_PDF', 'IDEATION_PDF', 'PITCH_DECK'))`
-- `storage_bucket VARCHAR(100) NOT NULL`
-- `storage_key VARCHAR(500) NOT NULL UNIQUE`
-- `original_filename VARCHAR(255) NOT NULL`
-- `mime_type VARCHAR(100) NOT NULL`
-- `size_bytes BIGINT NOT NULL CHECK (size_bytes > 0)`
-- `sha256 VARCHAR(64) NOT NULL`
-- `uploaded_at TIMESTAMPTZ NOT NULL`
-- `UNIQUE (submission_id, file_role)`
+- `block_key VARCHAR(40) NOT NULL CHECK (block_key IN ('PROBLEM', 'REFRAMED_QUESTION', 'OPTIMAL_IMPACT', 'POSSIBLE_SOLUTIONS', 'CONTEXT_CONSTRAINTS', 'PITCH', 'MVP', 'SDG_INTERSECTION', 'WRITTEN_PITCH', 'FEASIBILITY_TIMELINE'))`
+- `content TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 10000)`
+- `created_at TIMESTAMPTZ NOT NULL`
+- `UNIQUE (submission_id, block_key)`
+- Required blocks per phase: PROBLEM → the six `PROBLEM`-phase keys; IDEATE_BUILD → `MVP`, `SDG_INTERSECTION`, `WRITTEN_PITCH`, `FEASIBILITY_TIMELINE`; PITCH → `PITCH`.
+
+### `submission_generic_links` (M9)
+
+- `id UUID PRIMARY KEY`
+- `submission_id UUID NOT NULL REFERENCES submissions(id) ON DELETE CASCADE`
+- `label VARCHAR(100) NULL`
+- `url TEXT NOT NULL` (≤ 2048 characters, `http`/`https` syntax validated in the service)
+- `position INTEGER NOT NULL CHECK (position >= 0)`
+- `created_at TIMESTAMPTZ NOT NULL`
+- `UNIQUE (submission_id, position)`; at most 10 rows per submission (service-enforced), PROBLEM and PITCH phases only.
 
 ### `submission_links`
 
@@ -158,7 +164,7 @@ Admin sessions are stored server-side in Spring Session JDBC tables (`SPRING_SES
 - `new_value JSONB NULL`
 - `metadata JSONB NULL`
 - `created_at TIMESTAMPTZ NOT NULL`
-- Append-only. Never stores codes, tokens, passwords, or file contents.
+- Append-only. Never stores codes, tokens, passwords, or submission text content.
 
 ## ER diagram
 
@@ -170,8 +176,9 @@ erDiagram
     TEAMS ||--o{ PARTICIPANT_SESSIONS : authenticates
     TEAMS ||--o{ SUBMISSIONS : submits
     PHASES ||--o{ SUBMISSIONS : categorizes
-    SUBMISSIONS ||--|{ SUBMISSION_FILES : contains
+    SUBMISSIONS ||--|{ SUBMISSION_TEXTS : contains
     SUBMISSIONS ||--o{ SUBMISSION_LINKS : contains
+    SUBMISSIONS ||--o{ SUBMISSION_GENERIC_LINKS : contains
     SUBMISSIONS ||--o| SUBMISSION_REVIEWS : reviewed_by
     ADMINS ||--o{ SUBMISSION_REVIEWS : writes
     TEAMS ||--o{ PHASE_SCORES : receives
@@ -187,7 +194,7 @@ erDiagram
 
 - Registration inserts team, members, phase-access rows, and code hash atomically; email dispatch happens after commit.
 - Admin member add/remove locks the team row, rechecks 3–5, mutates, and writes an audit record in one transaction.
-- Submission creation locks the team/phase state, verifies unlock and resubmission rules, allocates the next version, and inserts submission + files + links atomically.
+- Submission creation locks the team/phase state, verifies unlock and resubmission rules, allocates the next version, and inserts submission + text blocks + links atomically.
 - Review locks the submission, requires `PENDING_REVIEW`, inserts the review, updates status, and writes an audit record in one transaction.
 - Score upsert validates range and writes old/new values to the audit log in the same transaction.
 - Bulk unlock validates the expected affected count and writes audit records atomically.

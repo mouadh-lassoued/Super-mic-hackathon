@@ -147,10 +147,6 @@ export const adminApi = {
     return request(`/api/v1/admin/submissions/${submissionId}`)
   },
 
-  downloadUrl(submissionId: string, fileId: string): Promise<{ url: string; expiresAt: string }> {
-    return request(`/api/v1/admin/submissions/${submissionId}/files/${fileId}/download-url`)
-  },
-
   review(submissionId: string, payload: ReviewPayload): Promise<unknown> {
     return request(`/api/v1/admin/submissions/${submissionId}/reviews`, { method: 'POST', body: payload })
   },

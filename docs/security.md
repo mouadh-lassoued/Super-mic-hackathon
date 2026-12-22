@@ -36,14 +36,11 @@ Security is a core requirement. React visibility is never treated as authorizati
 - Cookie-authenticated mutations require CSRF protection (cookie token + `X-XSRF-TOKEN` header).
 - Deployment should ideally place frontends and API under the same parent site so `SameSite=Lax` cookies work without third-party-cookie issues. Cross-site deployment requires `SameSite=None; Secure` and careful browser testing.
 
-## File upload security
+## Submission content security
 
-- Storage adapter (Milestone 5): private Supabase Storage bucket in production (`STORAGE_PROVIDER=supabase`); local filesystem for development/tests (`STORAGE_PROVIDER=local`). No public bucket access.
-- Uploads pass through Spring Boot and are validated for size (default 20 MB cap), declared MIME type, extension, and actual content (PDF magic bytes). All phases currently accept PDF only; the Pitch Deck format policy is a documented assumption pending confirmation.
-- Storage keys are backend-generated; original filenames are sanitized and stored as metadata only.
-- Downloads require backend authorization (`GET .../download-url` is admin-only); short-lived provider-signed URLs (Supabase) or one-time, unguessable token URLs (local) are returned with `Cache-Control: no-store`.
-- Uploaded active content (HTML/SVG/JS) is rejected by the PDF-only validation; downloads use `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
-- Supabase service-role credentials never leave the backend.
+- Since M9 (owner decision 2026-12-22) submissions are structured text blocks plus links; there are **no file uploads**, no file storage, and no download endpoints. The M5 storage adapter, `submission_files`, and `/api/v1/files/local/{token}` were removed.
+- Text blocks are validated server-side: required per phase, trimmed, non-blank, at most 10 000 characters each; unknown block keys rejected. Text is stored as data and rendered as text (React escaping; `white-space: pre-wrap`), never as HTML.
+- Supabase is used for PostgreSQL only; no Storage bucket or service-role key is required.
 
 ## URL submissions
 
@@ -53,9 +50,9 @@ Security is a core requirement. React visibility is never treated as authorizati
 
 ## Secrets and logging
 
-- Secrets come from environment variables or a secret manager: database credentials, Supabase keys, Resend API key, code-hashing pepper.
+- Secrets come from environment variables or a secret manager: database credentials, Resend API key, code-hashing pepper.
 - No privileged keys in React bundles or `VITE_*` variables.
-- Logs must never include verification codes, session tokens, passwords, or file contents.
+- Logs must never include verification codes, session tokens, passwords, or submission text content.
 
 ## Audit logging
 

@@ -5,7 +5,7 @@ This directory contains the approved architecture and implementation guidance fo
 - [Architecture](architecture.md)
 - [Database design](database.md)
 - [API contract](api-contract.md)
-- [API Reference v1 (PDF)](api-reference.pdf) — team-facing integration contract, frozen as of M8 (generated 2026-12-22)
+- [API Reference v1 (PDF)](api-reference.pdf) — team-facing integration contract, frozen as of M9 (text + link submissions; regenerated 2026-12-22)
 - [Security architecture](security.md)
 - [Implementation roadmap](roadmap.md)
 - [Milestone 1 — Project foundation](milestone-1-foundation.md)
@@ -18,7 +18,8 @@ This directory contains the approved architecture and implementation guidance fo
 - [Milestone 7b — Admin team deletion](milestone-7b-team-deletion.md)
 - [Milestone 7c — Dark mode](milestone-7c-dark-mode.md)
 - [Milestone 8 — Hardening](milestone-8-hardening.md)
+- [Milestone 9 — Text + link submissions (PDFs removed)](milestone-9-text-submissions.md)
 - Runbooks: [deployment & event-day operations](runbooks/deployment.md), [admin provisioning](runbooks/admin-provisioning.md)
 - [Requirements](requirements/README.md) — original product requirements, context, and open decisions
 
-Milestones 1–7 implement the full backend (registration, authentication, team/phase management, submissions, review, scoring, dashboard, audit access) and the three functional frontends (registration form, participant integration shell, admin dashboard). Deployment hardening (M8) and the participant 3D-world integration contract remain.
+Milestones 1–8 implement the full backend (registration, authentication, team/phase management, submissions, review, scoring, dashboard, audit access) and the frontends. M9 replaces PDF submissions with structured text blocks + links (owner decision 2026-12-22, breaking change applied before launch) and removes the experimental registration frontend — the repo now ships the participant integration shell and the admin platform; registration is API-only for partner teams. Deployment and the participant 3D-world integration contract remain.

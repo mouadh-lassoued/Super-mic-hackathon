@@ -1,39 +1,36 @@
 package com.supermariohackathon.participant.submissions.application;
 
-import com.supermariohackathon.config.StorageProperties;
-import com.supermariohackathon.entity.FileRole;
 import com.supermariohackathon.entity.ImplementationKind;
 import com.supermariohackathon.entity.LinkType;
 import com.supermariohackathon.entity.PhaseCode;
 import com.supermariohackathon.entity.Submission;
-import com.supermariohackathon.entity.SubmissionFile;
+import com.supermariohackathon.entity.SubmissionGenericLink;
 import com.supermariohackathon.entity.SubmissionLink;
 import com.supermariohackathon.entity.SubmissionReview;
 import com.supermariohackathon.entity.SubmissionStatus;
+import com.supermariohackathon.entity.SubmissionText;
 import com.supermariohackathon.entity.Team;
 import com.supermariohackathon.entity.TeamPhaseAccess;
+import com.supermariohackathon.entity.TextBlock;
 import com.supermariohackathon.exception.ApiException;
+import com.supermariohackathon.participant.submissions.api.GenericLink;
 import com.supermariohackathon.participant.submissions.api.ParticipantSubmissionResponse;
-import com.supermariohackathon.participant.submissions.api.SubmissionFileSummary;
 import com.supermariohackathon.participant.submissions.api.SubmissionLinkSummary;
+import com.supermariohackathon.participant.submissions.api.SubmissionRequest;
 import com.supermariohackathon.participant.submissions.api.SubmissionReviewSummary;
-import com.supermariohackathon.repository.SubmissionFileRepository;
+import com.supermariohackathon.repository.SubmissionGenericLinkRepository;
 import com.supermariohackathon.repository.SubmissionLinkRepository;
 import com.supermariohackathon.repository.SubmissionRepository;
 import com.supermariohackathon.repository.SubmissionReviewRepository;
+import com.supermariohackathon.repository.SubmissionTextRepository;
 import com.supermariohackathon.repository.TeamPhaseAccessRepository;
 import com.supermariohackathon.repository.TeamRepository;
 import com.supermariohackathon.security.ParticipantPrincipal;
-import com.supermariohackathon.storage.FileStorage;
-import com.supermariohackathon.storage.StorageException;
-import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,10 +40,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -54,43 +49,42 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class ParticipantSubmissionService {
 
-    private static final long DEFAULT_MAX_FILE_SIZE_BYTES = 20L * 1024 * 1024;
+    private static final int MAX_TEXT_LENGTH = 10_000;
+    private static final int MAX_GENERIC_LINKS = 10;
+    private static final int MAX_LABEL_LENGTH = 100;
     private static final int MAX_URL_LENGTH = 2048;
 
     private final TeamRepository teamRepository;
     private final TeamPhaseAccessRepository teamPhaseAccessRepository;
     private final SubmissionRepository submissionRepository;
-    private final SubmissionFileRepository submissionFileRepository;
+    private final SubmissionTextRepository submissionTextRepository;
     private final SubmissionLinkRepository submissionLinkRepository;
+    private final SubmissionGenericLinkRepository submissionGenericLinkRepository;
     private final SubmissionReviewRepository submissionReviewRepository;
-    private final FileStorage fileStorage;
-    private final StorageProperties storageProperties;
     private final ObjectMapper objectMapper;
 
     public ParticipantSubmissionService(
             TeamRepository teamRepository,
             TeamPhaseAccessRepository teamPhaseAccessRepository,
             SubmissionRepository submissionRepository,
-            SubmissionFileRepository submissionFileRepository,
+            SubmissionTextRepository submissionTextRepository,
             SubmissionLinkRepository submissionLinkRepository,
+            SubmissionGenericLinkRepository submissionGenericLinkRepository,
             SubmissionReviewRepository submissionReviewRepository,
-            FileStorage fileStorage,
-            StorageProperties storageProperties,
             ObjectMapper objectMapper) {
         this.teamRepository = teamRepository;
         this.teamPhaseAccessRepository = teamPhaseAccessRepository;
         this.submissionRepository = submissionRepository;
-        this.submissionFileRepository = submissionFileRepository;
+        this.submissionTextRepository = submissionTextRepository;
         this.submissionLinkRepository = submissionLinkRepository;
+        this.submissionGenericLinkRepository = submissionGenericLinkRepository;
         this.submissionReviewRepository = submissionReviewRepository;
-        this.fileStorage = fileStorage;
-        this.storageProperties = storageProperties;
         this.objectMapper = objectMapper;
     }
 
     @Transactional
     public ParticipantSubmissionResponse submit(
-            ParticipantPrincipal principal, String rawPhaseCode, MultipartFile file, String linksJson) {
+            ParticipantPrincipal principal, String rawPhaseCode, SubmissionRequest request) {
         PhaseCode phase = parseControllablePhase(rawPhaseCode);
         Team team = teamRepository.findByIdForUpdate(principal.teamId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TEAM_NOT_FOUND", "Team not found"));
@@ -111,8 +105,11 @@ public class ParticipantSubmissionService {
                     "A new version is only allowed after a rejection that permits resubmission");
         }
 
-        ValidatedFile validated = validateFile(file);
-        List<ParsedLink> links = phase == PhaseCode.IDEATE_BUILD ? parseLinks(linksJson) : List.of();
+        Map<TextBlock, String> texts = validateTexts(phase, request.texts());
+        List<ParsedLink> links = phase == PhaseCode.IDEATE_BUILD
+                ? parseLinks(request.links())
+                : rejectNamedLinks(request.links());
+        List<GenericLink> genericLinks = validateGenericLinks(phase, request.genericLinks());
 
         int version = latest.map(submission -> submission.getVersionNumber() + 1).orElse(1);
         Submission submission = new Submission(team.getId(), phase, version, principal.sessionId());
@@ -125,36 +122,24 @@ public class ParticipantSubmissionService {
                     "A new version is only allowed after a rejection that permits resubmission");
         }
 
-        FileRole fileRole = fileRole(phase);
-        String bucket = storageProperties.bucket();
-        String storageKey = "teams/" + team.getId() + "/" + phase.name() + "/" + submission.getId()
-                + "/" + fileRole.name() + "-" + UUID.randomUUID() + ".pdf";
-        SubmissionFile submissionFile = new SubmissionFile(
-                submission.getId(),
-                fileRole,
-                bucket,
-                storageKey,
-                validated.filename(),
-                MediaType.APPLICATION_PDF_VALUE,
-                validated.bytes().length,
-                validated.sha256());
-        submissionFileRepository.saveAndFlush(submissionFile);
+        List<SubmissionText> textRows = texts.entrySet().stream()
+                .map(entry -> new SubmissionText(submission.getId(), entry.getKey(), entry.getValue()))
+                .toList();
+        submissionTextRepository.saveAllAndFlush(textRows);
 
         List<SubmissionLink> linkRows = links.stream()
                 .map(link -> new SubmissionLink(submission.getId(), link.linkType(), link.kind(), link.url()))
                 .toList();
         submissionLinkRepository.saveAllAndFlush(linkRows);
 
-        try {
-            fileStorage.store(bucket, storageKey, validated.bytes(), MediaType.APPLICATION_PDF_VALUE);
-        } catch (StorageException exception) {
-            throw new ApiException(
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "STORAGE_ERROR",
-                    "File storage failed; the submission was not saved");
+        List<SubmissionGenericLink> genericLinkRows = new ArrayList<>();
+        for (int position = 0; position < genericLinks.size(); position++) {
+            GenericLink link = genericLinks.get(position);
+            genericLinkRows.add(new SubmissionGenericLink(submission.getId(), link.label(), link.url(), position));
         }
+        submissionGenericLinkRepository.saveAllAndFlush(genericLinkRows);
 
-        return toResponse(submission, List.of(submissionFile), linkRows, null);
+        return toResponse(submission, textRows, linkRows, genericLinkRows, null);
     }
 
     @Transactional(readOnly = true)
@@ -166,20 +151,24 @@ public class ParticipantSubmissionService {
             return List.of();
         }
         List<UUID> submissionIds = submissions.stream().map(Submission::getId).toList();
-        Map<UUID, List<SubmissionFile>> filesBySubmission = submissionFileRepository
+        Map<UUID, List<SubmissionText>> textsBySubmission = submissionTextRepository
                 .findBySubmissionIdIn(submissionIds).stream()
-                .collect(Collectors.groupingBy(SubmissionFile::getSubmissionId));
+                .collect(Collectors.groupingBy(SubmissionText::getSubmissionId));
         Map<UUID, List<SubmissionLink>> linksBySubmission = submissionLinkRepository
                 .findBySubmissionIdIn(submissionIds).stream()
                 .collect(Collectors.groupingBy(SubmissionLink::getSubmissionId));
+        Map<UUID, List<SubmissionGenericLink>> genericLinksBySubmission = submissionGenericLinkRepository
+                .findBySubmissionIdIn(submissionIds).stream()
+                .collect(Collectors.groupingBy(SubmissionGenericLink::getSubmissionId));
         Map<UUID, SubmissionReview> reviewsBySubmission = submissionReviewRepository
                 .findBySubmissionIdIn(submissionIds).stream()
                 .collect(Collectors.toMap(SubmissionReview::getSubmissionId, Function.identity()));
         return submissions.stream()
                 .map(submission -> toResponse(
                         submission,
-                        filesBySubmission.getOrDefault(submission.getId(), List.of()),
+                        textsBySubmission.getOrDefault(submission.getId(), List.of()),
                         linksBySubmission.getOrDefault(submission.getId(), List.of()),
+                        genericLinksBySubmission.getOrDefault(submission.getId(), List.of()),
                         reviewsBySubmission.get(submission.getId())))
                 .toList();
     }
@@ -191,53 +180,62 @@ public class ParticipantSubmissionService {
                         .orElse(false);
     }
 
-    private ValidatedFile validateFile(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "FILE_INVALID", "A non-empty PDF file is required");
+    private Map<TextBlock, String> validateTexts(PhaseCode phase, Map<String, String> rawTexts) {
+        if (rawTexts == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "TEXTS_INVALID", "The texts part is required");
         }
-        byte[] bytes;
-        try {
-            bytes = file.getBytes();
-        } catch (IOException exception) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "FILE_INVALID", "Unable to read the uploaded file");
+        List<Map<String, String>> errors = new ArrayList<>();
+        for (String field : rawTexts.keySet()) {
+            if (!isKnownBlock(field)) {
+                errors.add(Map.of("field", field, "message", "Unknown text block"));
+            }
         }
-        long maxBytes = storageProperties.maxFileSize() == null
-                ? DEFAULT_MAX_FILE_SIZE_BYTES
-                : storageProperties.maxFileSize().toBytes();
-        if (bytes.length > maxBytes) {
+        Map<TextBlock, String> texts = new LinkedHashMap<>();
+        for (TextBlock block : TextBlock.forPhase(phase)) {
+            String raw = rawTexts.get(block.name());
+            String content = raw == null ? null : raw.trim();
+            if (content == null || content.isEmpty()) {
+                errors.add(Map.of("field", block.name(), "message", "Text block is required"));
+            } else if (content.length() > MAX_TEXT_LENGTH) {
+                errors.add(Map.of(
+                        "field", block.name(), "message", "Must be at most " + MAX_TEXT_LENGTH + " characters"));
+            } else {
+                texts.put(block, content);
+            }
+        }
+        if (!errors.isEmpty()) {
             throw new ApiException(
-                    HttpStatus.PAYLOAD_TOO_LARGE,
-                    "FILE_TOO_LARGE",
-                    "File exceeds the maximum allowed size of " + maxBytes + " bytes");
+                    HttpStatus.BAD_REQUEST,
+                    "TEXTS_INVALID",
+                    "Submission texts validation failed",
+                    Map.of("errors", errors));
         }
-        String filename = sanitizeFilename(file.getOriginalFilename());
-        if (!filename.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "FILE_INVALID", "Only PDF files are accepted");
-        }
-        String contentType = file.getContentType();
-        String normalizedContentType = contentType == null ? "" : contentType.split(";")[0].trim();
-        if (!MediaType.APPLICATION_PDF_VALUE.equalsIgnoreCase(normalizedContentType)) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST, "FILE_INVALID", "Declared content type must be application/pdf");
-        }
-        if (bytes.length < 5 || !"%PDF-".equals(new String(bytes, 0, 5, StandardCharsets.US_ASCII))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "FILE_INVALID", "File content is not a PDF");
-        }
-        return new ValidatedFile(bytes, filename, sha256(bytes));
+        return texts;
     }
 
-    private List<ParsedLink> parseLinks(String linksJson) {
-        if (linksJson == null || linksJson.isBlank()) {
+    private boolean isKnownBlock(String field) {
+        try {
+            TextBlock.valueOf(field);
+            return true;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    private List<ParsedLink> rejectNamedLinks(JsonNode links) {
+        if (links != null && !links.isNull()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST, "LINKS_INVALID", "links is only accepted for IDEATE_BUILD");
+        }
+        return List.of();
+    }
+
+    private List<ParsedLink> parseLinks(JsonNode root) {
+        if (root == null || root.isNull()) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST, "LINKS_INVALID", "The links part is required for IDEATE_BUILD");
         }
-        JsonNode root;
-        try {
-            root = objectMapper.readTree(linksJson);
-        } catch (RuntimeException exception) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "LINKS_INVALID", "links must be a valid JSON object");
-        }
-        if (root == null || !root.isObject()) {
+        if (!root.isObject()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "LINKS_INVALID", "links must be a JSON object");
         }
         Map<String, JsonNode> fields = objectMapper.convertValue(root, new TypeReference<Map<String, JsonNode>>() { });
@@ -302,6 +300,56 @@ public class ParticipantSubmissionService {
         return links;
     }
 
+    private List<GenericLink> validateGenericLinks(PhaseCode phase, List<GenericLink> rawLinks) {
+        if (rawLinks == null || rawLinks.isEmpty()) {
+            return List.of();
+        }
+        if (phase == PhaseCode.IDEATE_BUILD) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "GENERIC_LINKS_INVALID",
+                    "genericLinks is only accepted for PROBLEM and PITCH");
+        }
+        List<Map<String, String>> errors = new ArrayList<>();
+        if (rawLinks.size() > MAX_GENERIC_LINKS) {
+            errors.add(Map.of(
+                    "field", "genericLinks", "message", "At most " + MAX_GENERIC_LINKS + " links are allowed"));
+        }
+        List<GenericLink> links = new ArrayList<>();
+        for (int index = 0; index < rawLinks.size(); index++) {
+            GenericLink raw = rawLinks.get(index);
+            String field = "genericLinks[" + index + "]";
+            if (raw == null) {
+                errors.add(Map.of("field", field, "message", "Must be an object with label and url"));
+                continue;
+            }
+            String label = raw.label() == null ? null : raw.label().trim();
+            if (label != null && label.isEmpty()) {
+                label = null;
+            }
+            if (label != null && label.length() > MAX_LABEL_LENGTH) {
+                errors.add(Map.of(
+                        "field", field + ".label",
+                        "message", "Must be at most " + MAX_LABEL_LENGTH + " characters"));
+                continue;
+            }
+            String url = raw.url() == null ? null : raw.url().trim();
+            if (!isValidHttpUrl(url)) {
+                errors.add(Map.of("field", field + ".url", "message", "Must be a valid http/https URL"));
+                continue;
+            }
+            links.add(new GenericLink(label, url));
+        }
+        if (!errors.isEmpty()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "GENERIC_LINKS_INVALID",
+                    "Submission generic links validation failed",
+                    Map.of("errors", errors));
+        }
+        return links;
+    }
+
     private boolean isKnownLinkType(String field) {
         for (LinkType linkType : LinkType.values()) {
             if (linkType.name().equals(field)) {
@@ -325,39 +373,6 @@ public class ParticipantSubmissionService {
         }
     }
 
-    private String sanitizeFilename(String originalFilename) {
-        String name = originalFilename == null ? "" : originalFilename.replace('\\', '/');
-        int slash = name.lastIndexOf('/');
-        if (slash >= 0) {
-            name = name.substring(slash + 1);
-        }
-        name = name.trim();
-        if (name.isEmpty()) {
-            name = "submission.pdf";
-        }
-        if (name.length() > 255) {
-            name = name.substring(name.length() - 255);
-        }
-        return name;
-    }
-
-    private String sha256(byte[] bytes) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(bytes));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable", exception);
-        }
-    }
-
-    private FileRole fileRole(PhaseCode phase) {
-        return switch (phase) {
-            case PROBLEM -> FileRole.PROBLEM_PDF;
-            case IDEATE_BUILD -> FileRole.IDEATION_PDF;
-            case PITCH -> FileRole.PITCH_DECK;
-        };
-    }
-
     private PhaseCode parseControllablePhase(String rawPhaseCode) {
         if (rawPhaseCode == null || rawPhaseCode.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PHASE", "Unknown phase");
@@ -378,21 +393,25 @@ public class ParticipantSubmissionService {
 
     private ParticipantSubmissionResponse toResponse(
             Submission submission,
-            List<SubmissionFile> files,
+            List<SubmissionText> texts,
             List<SubmissionLink> links,
+            List<SubmissionGenericLink> genericLinks,
             SubmissionReview review) {
-        List<SubmissionFileSummary> fileSummaries = files.stream()
-                .map(file -> new SubmissionFileSummary(
-                        file.getId(),
-                        file.getFileRole(),
-                        file.getOriginalFilename(),
-                        file.getMimeType(),
-                        file.getSizeBytes(),
-                        file.getSha256(),
-                        file.getUploadedAt()))
-                .toList();
+        Map<TextBlock, String> contentByBlock = texts.stream()
+                .collect(Collectors.toMap(SubmissionText::getBlockKey, SubmissionText::getContent));
+        Map<String, String> textSummaries = new LinkedHashMap<>();
+        for (TextBlock block : TextBlock.forPhase(PhaseCode.valueOf(submission.getPhaseCode()))) {
+            String content = contentByBlock.get(block);
+            if (content != null) {
+                textSummaries.put(block.name(), content);
+            }
+        }
         List<SubmissionLinkSummary> linkSummaries = links.stream()
                 .map(link -> new SubmissionLinkSummary(link.getLinkType(), link.getImplementationKind(), link.getUrl()))
+                .toList();
+        List<GenericLink> genericLinkSummaries = genericLinks.stream()
+                .sorted(Comparator.comparingInt(SubmissionGenericLink::getPosition))
+                .map(link -> new GenericLink(link.getLabel(), link.getUrl()))
                 .toList();
         SubmissionReviewSummary reviewSummary = review == null
                 ? null
@@ -408,12 +427,10 @@ public class ParticipantSubmissionService {
                 submission.getVersionNumber(),
                 submission.getStatus(),
                 submission.getSubmittedAt(),
-                fileSummaries,
+                textSummaries,
                 linkSummaries,
+                genericLinkSummaries,
                 reviewSummary);
-    }
-
-    private record ValidatedFile(byte[] bytes, String filename, String sha256) {
     }
 
     private record ParsedLink(LinkType linkType, ImplementationKind kind, String url) {

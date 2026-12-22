@@ -6,7 +6,7 @@ Each milestone is independently testable. Do not claim completion without runnin
 
 Deliverables:
 
-- Monorepo with `backend/`, `registration/`, `participant/`, `admin/`, `docs/`.
+- Monorepo with `backend/`, `participant/`, `admin/`, `docs/` (the experimental `registration/` frontend was removed 2026-12-22; the registration API remains).
 - Spring Boot 4.2.1 / Java 21 backend skeleton with WebMVC, JPA, Validation, Security, Actuator, Flyway, PostgreSQL driver.
 - Health endpoint, environment-based datasource configuration, CORS for the three frontend origins, centralized Problem Details error handling, deny-by-default security baseline.
 - Flyway baseline migration; JPA `ddl-auto: validate`.
@@ -57,7 +57,7 @@ Tests: concurrent member edits, min/max limits, bulk count mismatch, phase indep
 
 Implementation record: [Milestone 4 — Admin team and phase management](milestone-4-admin-management.md).
 
-## M5 — Submissions, storage, and review (complete)
+## M5 — Submissions, storage, and review (complete; submission format superseded by M9)
 
 Deliverables:
 
@@ -105,8 +105,25 @@ Deliverables completed:
 - CI pipeline (backend Testcontainers tests + frontend lint/test/build ×3).
 - Admin provisioning runbook + seed for the 5 organizer accounts; deployment/event-day runbook (Option A: one parent domain, single backend instance).
 
-Pending (owner actions): hosting targets and domain, Supabase project/bucket provisioning, Resend sending-domain verification, production secrets, backups + restore drill, post-deploy smoke tests.
+Pending (owner actions): hosting targets and domain, Supabase project provisioning (PostgreSQL only — Storage removed in M9), Resend sending-domain verification, production secrets, backups + restore drill, post-deploy smoke tests.
 
 Tests: rate-limit checks (registration), resend/requeue/regeneration semantics, authorization/CSRF, old-code invalidation.
 
 Implementation record: [Milestone 8 — Hardening](milestone-8-hardening.md). Runbooks: [deployment](runbooks/deployment.md), [admin provisioning](runbooks/admin-provisioning.md).
+
+## M9 — Text + link submissions (complete; breaking contract change before launch)
+
+Owner decision 2026-12-22: no more PDF uploads — submissions are structured text blocks plus links. Applied in place to the v1 contract before any team shipped against it; the team-facing API reference PDF is regenerated.
+
+Deliverables:
+
+- JSON `POST /api/v1/participant/phases/{phaseCode}/submissions` with `texts` (6 required blocks for PROBLEM, 4 for IDEATE_BUILD, 1 for PITCH; ≤ 10 000 chars each), the unchanged five named `links` for IDEATE_BUILD, and optional labeled `genericLinks` (≤ 10) for PROBLEM/PITCH.
+- `submission_texts` + `submission_generic_links` tables (V4 migration); `submission_files` dropped.
+- File-storage layer removed entirely (local/Supabase adapters, download-url endpoint, `/api/v1/files/local/{token}`, `STORAGE_*`/`SUPABASE_STORAGE_*` config); Supabase is PostgreSQL-only.
+- Admin submission detail renders text blocks + links; participant shell submits text blocks with the French requirement questions as labels.
+- Versioning, resubmission gating, review workflow, scoring, audit, CSRF, and rate limiting unchanged.
+- Experimental registration frontend removed (owner decision 2026-12-22); the public registration API and its rate limiting remain for partner teams. CI frontend matrix is now participant + admin.
+
+Tests: 72 backend (Testcontainers) + 22 admin + 19 participant, all passing; both frontend builds typecheck.
+
+Implementation record: [Milestone 9 — Text + link submissions](milestone-9-text-submissions.md).

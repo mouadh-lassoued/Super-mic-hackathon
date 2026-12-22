@@ -5,7 +5,7 @@
 ## Conventions
 
 - Base path: `/api/v1`.
-- JSON request/response bodies; multipart only for file submissions.
+- JSON request/response bodies.
 - Errors use RFC 9457 `application/problem+json` with `title`, `status`, `detail`, `instance`, and a stable `code` property.
 - Participant identity is derived only from the authenticated participant session, never from a client-supplied team ID.
 - Admin endpoints require an authenticated admin session.
@@ -122,35 +122,52 @@ Logout revokes the current `participant_sessions` row and clears the cookie. A p
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/v1/participant/phases/{phaseCode}/submissions` | Participant | Own submission versions for a phase |
-| POST | `/api/v1/participant/phases/{phaseCode}/submissions` | Participant + CSRF | Submit deliverables for an unlocked phase (multipart) |
+| POST | `/api/v1/participant/phases/{phaseCode}/submissions` | Participant + CSRF | Submit deliverables for an unlocked phase (JSON) |
 
-`POST` uses `multipart/form-data` with a required `file` part and, for `IDEATE_BUILD` only, a required `links` part containing a JSON string:
+Since M9 (owner decision 2026-12-22), submissions are **structured text blocks plus links — no file uploads**. `POST` takes an `application/json` body:
 
 ```json
 {
-  "BMC_CANVA": "https://canva.com/...",
-  "IMPLEMENTATION": { "kind": "GITHUB", "url": "https://github.com/..." },
-  "GRAPHIC_CHARTER": "https://...",
-  "MARKETING_PLAN": "https://...",
-  "INSTAGRAM": "https://instagram.com/..."
+  "texts": {
+    "PROBLEM": "Quel est le problème…",
+    "REFRAMED_QUESTION": "…",
+    "OPTIMAL_IMPACT": "…",
+    "POSSIBLE_SOLUTIONS": "…",
+    "CONTEXT_CONSTRAINTS": "…",
+    "PITCH": "…"
+  },
+  "links": {
+    "BMC_CANVA": "https://canva.com/...",
+    "IMPLEMENTATION": { "kind": "GITHUB", "url": "https://github.com/..." },
+    "GRAPHIC_CHARTER": "https://...",
+    "MARKETING_PLAN": "https://...",
+    "INSTAGRAM": "https://instagram.com/..."
+  },
+  "genericLinks": [{ "label": "Deck", "url": "https://..." }]
 }
 ```
 
-File rules (Milestone 5 implementation):
+Text rules:
 
-- All phases currently accept **PDF only**, including the `PITCH` Pitch Deck (documented assumption; format policy pending product confirmation). Validation checks extension (`.pdf`), declared content type (`application/pdf`), magic bytes (`%PDF-`), non-empty content, and size.
-- Maximum file size defaults to **20 MB** (`STORAGE_MAX_FILE_SIZE`); servlet multipart limits are `STORAGE_MAX_FILE_SIZE` / `STORAGE_MAX_REQUEST_SIZE` (default `21MB`).
-- `IDEATE_BUILD` requires all five named links; unknown link fields are rejected. URLs must be syntactically valid `http`/`https` URLs of at most 2048 characters. `IMPLEMENTATION` requires `kind` (`GITHUB` or `VIDEO`) plus `url`. The backend never fetches submitted URLs.
-- Storage keys are backend-generated (`teams/{teamId}/{phase}/{submissionId}/{fileRole}-{uuid}.pdf`); the original filename is metadata only.
+- Required blocks per phase (all required, trimmed, non-blank, at most **10 000 characters** each; unknown blocks rejected):
+  - `PROBLEM`: `PROBLEM`, `REFRAMED_QUESTION`, `OPTIMAL_IMPACT`, `POSSIBLE_SOLUTIONS`, `CONTEXT_CONSTRAINTS`, `PITCH` (the six requirement questions).
+  - `IDEATE_BUILD`: `MVP`, `SDG_INTERSECTION`, `WRITTEN_PITCH`, `FEASIBILITY_TIMELINE` (the four requirement questions).
+  - `PITCH`: `PITCH` (single free-text block; no invented rubric).
+- Content-level rules (e.g. the 4-line pitch limit) remain manual review, enforced through rejection + permitted resubmission.
 
-`GET` returns a JSON array ordered by version descending. Each item contains `id`, `phaseCode`, `versionNumber`, `status`, `submittedAt`, `files` (metadata including `sha256`, never storage keys), `links`, and `review` (`null` while pending; otherwise `decision`, `rejectionNote`, `resubmissionAllowed`, `reviewedByAdminId`, `reviewedAt`). `POST` returns `201` with the same shape.
+Link rules:
+
+- `links` is accepted **only for `IDEATE_BUILD`**, where all five named types are required; unknown link fields are rejected. URLs must be syntactically valid `http`/`https` URLs of at most 2048 characters. `IMPLEMENTATION` requires `kind` (`GITHUB` or `VIDEO`) plus `url`. The backend never fetches submitted URLs.
+- `genericLinks` is accepted **only for `PROBLEM` and `PITCH`**: optional, at most **10** entries, each with an optional `label` (≤ 100 characters) and a required `http`/`https` URL (same syntax rules). Order is preserved.
+
+`GET` returns a JSON array ordered by version descending. Each item contains `id`, `phaseCode`, `versionNumber`, `status`, `submittedAt`, `texts` (block key → content, in phase order), `links`, `genericLinks` (`label`, `url`), and `review` (`null` while pending; otherwise `decision`, `rejectionNote`, `resubmissionAllowed`, `reviewedByAdminId`, `reviewedAt`). `POST` returns `201` with the same shape.
 
 Rules enforced by the backend:
 
 - Phase must be unlocked for the session's team; the team is derived exclusively from the participant session.
 - A new version is allowed only when there is no prior submission or the latest version was `REJECTED` with `resubmission_allowed = true`.
 - Participants cannot set status, score, reviewer, or approval state.
-- Submission rows, file metadata, and links are inserted atomically under a team row lock; the file is stored before commit and a storage failure rolls the submission back.
+- Submission rows, text blocks, and links are inserted atomically under a team row lock.
 
 ### Submission errors
 
@@ -158,16 +175,14 @@ Rules enforced by the backend:
 |---|---|---|
 | 400 | `INVALID_PHASE` | Unknown phase code |
 | 400 | `PHASE_NOT_CONTROLLABLE` | `REGISTER` does not accept submissions |
-| 400 | `FILE_INVALID` | Missing/empty file, wrong extension, wrong content type, or non-PDF content |
-| 400 | `LINKS_INVALID` | Missing/invalid links JSON, missing required link, invalid URL or kind (includes an `errors` array) |
-| 400 | `VALIDATION_FAILED` | Missing `file` part, invalid review decision, or approval with note/resubmission flag |
+| 400 | `TEXTS_INVALID` | Missing/blank/oversized text block or unknown block key (includes an `errors` array) |
+| 400 | `LINKS_INVALID` | Missing/invalid named links, invalid URL or kind, or `links` sent for a non-`IDEATE_BUILD` phase (includes an `errors` array) |
+| 400 | `GENERIC_LINKS_INVALID` | Too many generic links, invalid URL/label, or `genericLinks` sent for `IDEATE_BUILD` (includes an `errors` array) |
+| 400 | `VALIDATION_FAILED` | Invalid review decision, or approval with note/resubmission flag |
 | 403 | `PHASE_LOCKED` | Phase is locked for the session's team |
 | 404 | `SUBMISSION_NOT_FOUND` | Unknown submission ID |
-| 404 | `FILE_NOT_FOUND` | Unknown file, file not in submission, or invalid/expired local download token |
 | 409 | `RESUBMISSION_NOT_ALLOWED` | Latest submission is not a rejection permitting resubmission |
 | 409 | `SUBMISSION_NOT_PENDING` | Submission already reviewed |
-| 413 | `FILE_TOO_LARGE` | File exceeds the configured maximum size |
-| 500 | `STORAGE_ERROR` | File storage operation failed; no submission was committed |
 
 ## Admin authentication
 
@@ -255,7 +270,7 @@ Member add/edit accepts `fullName`, `email`, and optional `university`:
 
 The backend trims names, lowercases emails, and treats blank `university` as `null`. Member emails remain globally unique case-insensitively. Adding a sixth member returns `409 TEAM_MEMBER_LIMIT_REACHED`; removing a member when three remain returns `409 TEAM_MEMBER_MINIMUM_REQUIRED`. Member additions and edits do not issue or resend the team verification code. Team/member mutations lock the team row and write audit records in the same transaction.
 
-`DELETE /api/v1/admin/teams/{teamId}` returns `204` and permanently deletes the team under a row lock: members, phase access, participant sessions, email deliveries, scores, and **all submissions with their files, links, and reviews**. Stored files are deleted best-effort before the database rows; cleanup failures are counted in the audit metadata (`storageCleanupFailures`) and do not block deletion. A `TEAM_DELETED` audit record captures a snapshot (name, members, phase states, submission count) in the same transaction. Unknown teams return `404 TEAM_NOT_FOUND`. The admin UI requires an explicit confirmation dialog stating the team name and consequences. Participant sessions of a deleted team stop authenticating immediately.
+`DELETE /api/v1/admin/teams/{teamId}` returns `204` and permanently deletes the team under a row lock: members, phase access, participant sessions, email deliveries, scores, and **all submissions with their text blocks, links, and reviews**. A `TEAM_DELETED` audit record captures a snapshot (name, members, phase states, submission count) in the same transaction. Unknown teams return `404 TEAM_NOT_FOUND`. The admin UI requires an explicit confirmation dialog stating the team name and consequences. Participant sessions of a deleted team stop authenticating immediately.
 
 `POST /api/v1/admin/teams/{teamId}/code/resend` (M8) returns `200`:
 
@@ -321,15 +336,12 @@ Bulk unlock writes one `PHASE_BULK_UNLOCKED` summary and one `PHASE_UNLOCKED` au
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/v1/admin/submissions` | Admin | Filter by phase/status/team/resubmission |
-| GET | `/api/v1/admin/submissions/{submissionId}` | Admin | Detail, files, links, review history |
-| GET | `/api/v1/admin/submissions/{submissionId}/files/{fileId}/download-url` | Admin | Short-lived signed download URL |
+| GET | `/api/v1/admin/submissions/{submissionId}` | Admin | Detail, text blocks, links, review history |
 | POST | `/api/v1/admin/submissions/{submissionId}/reviews` | Admin | Approve or reject |
 
 `GET /api/v1/admin/submissions` accepts optional `phase` (`PROBLEM`, `IDEATE_BUILD`, `PITCH`), `status` (`PENDING_REVIEW`, `APPROVED`, `REJECTED`), `teamId`, `resubmissionAllowed` (matches submissions whose review carries that flag), `page` (default `0`), and `size` (default `20`, max `100`). Results are ordered by `submittedAt` descending, then ID, in the standard paginated envelope. Items contain `id`, `teamId`, `teamName`, `phaseCode`, `versionNumber`, `status`, `submittedAt`, `resubmissionAllowed` (`null` while unreviewed), and `reviewedAt`.
 
-Submission detail returns `id`, `team` (`id`, `name`), `phaseCode`, `versionNumber`, `status`, `submittedAt`, `files` (metadata including `sha256`), `links`, `review`, and `versions` — all versions of the same team/phase ordered descending, each with its own review summary — preserving the full submission and review history.
-
-`GET .../download-url` returns `{ "url", "expiresAt" }` with `Cache-Control: no-store`. With `STORAGE_PROVIDER=supabase` the URL is a provider-signed URL (TTL `SUPABASE_STORAGE_SIGNED_URL_TTL_SECONDS`, default `60s`). With `STORAGE_PROVIDER=local` the URL is a backend path `/api/v1/files/local/{token}` carrying an unguessable, one-time, short-lived token; that public endpoint serves the file with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store`.
+Submission detail returns `id`, `team` (`id`, `name`), `phaseCode`, `versionNumber`, `status`, `submittedAt`, `texts` (block key → content, in phase order), `links`, `genericLinks`, `review`, and `versions` — all versions of the same team/phase ordered descending, each with its own review summary — preserving the full submission and review history.
 
 Review request:
 
@@ -410,4 +422,4 @@ Response:
 |---|---|---|---|
 | GET | `/api/v1/admin/audit-logs` | Admin | Read the audit trail (all admins have equal access) |
 
-Optional filters: `action` (e.g. `TEAM_UPDATED`, `TEAM_DELETED`, `CODE_RESENT`, `CODE_REGENERATED`, `MEMBER_ADDED`, `MEMBER_UPDATED`, `MEMBER_REMOVED`, `PHASE_UNLOCKED`, `PHASE_LOCKED`, `PHASE_BULK_UNLOCKED`, `SUBMISSION_APPROVED`, `SUBMISSION_REJECTED`, `SCORE_ENTERED`, `SCORE_UPDATED`), `entityType`, `entityId`, `actorAdminId`; plus `page`/`size` (default `20`, max `100`). Ordered by newest first. Items contain `id`, `actorAdminId`, `action`, `entityType`, `entityId`, `oldValue`, `newValue`, `metadata` (parsed JSON objects or `null`), and `createdAt`. Audit records never contain verification codes, session tokens, passwords, or file contents.
+Optional filters: `action` (e.g. `TEAM_UPDATED`, `TEAM_DELETED`, `CODE_RESENT`, `CODE_REGENERATED`, `MEMBER_ADDED`, `MEMBER_UPDATED`, `MEMBER_REMOVED`, `PHASE_UNLOCKED`, `PHASE_LOCKED`, `PHASE_BULK_UNLOCKED`, `SUBMISSION_APPROVED`, `SUBMISSION_REJECTED`, `SCORE_ENTERED`, `SCORE_UPDATED`), `entityType`, `entityId`, `actorAdminId`; plus `page`/`size` (default `20`, max `100`). Ordered by newest first. Items contain `id`, `actorAdminId`, `action`, `entityType`, `entityId`, `oldValue`, `newValue`, `metadata` (parsed JSON objects or `null`), and `createdAt`. Audit records never contain verification codes, session tokens, passwords, or submission text content.

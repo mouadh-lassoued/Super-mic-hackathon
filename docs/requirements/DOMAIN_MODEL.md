@@ -82,20 +82,26 @@ Suggested attributes:
 
 Preserve versions rather than overwriting previous submissions. Define whether one submission version is represented by a parent submission plus child items, or by one row with a version number.
 
-### SubmissionFile
-Represents a file attached to a submission.
+### SubmissionText (revised by owner 2026-12-22 — replaces SubmissionFile)
+Represents one required text block of a submission. No files are accepted anymore.
 
 Suggested attributes:
 - `id`
 - `submission_id`
-- `file_type` / purpose
-- `storage_key`
-- `original_filename`
-- `mime_type`
-- `size_bytes`
-- `uploaded_at`
+- `block_key`
+- `content`
 
-Phase 1 requires a PDF. Phase 2 requires a PDF. Phase 3 requires a Pitch Deck file; exact accepted format is TBD.
+Phase 1 requires six text blocks (the six requirement questions). Phase 2 requires four text blocks plus the five named links. Phase 3 requires one pitch text block plus optional generic links.
+
+### SubmissionGenericLink (added 2026-12-22)
+Represents an optional labeled URL on PROBLEM/PITCH submissions (at most 10, order preserved).
+
+Suggested attributes:
+- `id`
+- `submission_id`
+- `label` (nullable)
+- `url`
+- `position`
 
 ### SubmissionLink
 Represents a named URL attached to a submission.

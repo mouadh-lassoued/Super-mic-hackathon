@@ -66,8 +66,8 @@ For each submission, show:
 - Phase.
 - Version.
 - Submission timestamp.
-- PDF/Pitch Deck download.
-- Phase 2 links, each clearly labeled.
+- The submission text blocks, each clearly labeled (revised by owner 2026-12-22 — no PDF/Pitch Deck downloads).
+- Phase 2 named links and any generic links, each clearly labeled.
 - Previous versions and review history.
 
 Admin actions:

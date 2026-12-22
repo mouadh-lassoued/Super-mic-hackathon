@@ -253,8 +253,9 @@ class TeamCodeResendIntegrationTest {
         jdbcTemplate.execute("DELETE FROM audit_logs");
         jdbcTemplate.execute("DELETE FROM phase_scores");
         jdbcTemplate.execute("DELETE FROM submission_reviews");
+        jdbcTemplate.execute("DELETE FROM submission_texts");
         jdbcTemplate.execute("DELETE FROM submission_links");
-        jdbcTemplate.execute("DELETE FROM submission_files");
+        jdbcTemplate.execute("DELETE FROM submission_generic_links");
         jdbcTemplate.execute("DELETE FROM submissions");
         jdbcTemplate.execute("DELETE FROM spring_session_attributes");
         jdbcTemplate.execute("DELETE FROM spring_session");

@@ -47,7 +47,6 @@ async function fetchCsrfToken(): Promise<string> {
 export type RequestOptions = {
   method?: string
   body?: unknown
-  formData?: FormData
   csrf?: boolean
 }
 
@@ -63,9 +62,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   let body: BodyInit | undefined
   const headers = await buildHeaders()
-  if (options.formData) {
-    body = options.formData
-  } else if (options.body !== undefined) {
+  if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(options.body)
   }

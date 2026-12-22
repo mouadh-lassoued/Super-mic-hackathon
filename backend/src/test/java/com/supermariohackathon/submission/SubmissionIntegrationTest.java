@@ -2,9 +2,7 @@ package com.supermariohackathon.submission;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,11 +19,6 @@ import com.supermariohackathon.repository.TeamPhaseAccessRepository;
 import com.supermariohackathon.repository.TeamRepository;
 import com.supermariohackathon.security.RateLimitService;
 import jakarta.servlet.http.Cookie;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,8 +35,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -58,8 +51,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "app.email.auto-dispatch=false",
         "app.email.scheduler-enabled=false",
         "app.security.team-code-pepper=test-pepper-with-at-least-32-characters-long",
-        "app.security.team-code-encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-        "app.storage.max-file-size=1KB"
+        "app.security.team-code-encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 })
 @AutoConfigureMockMvc
 @Testcontainers
@@ -67,9 +59,29 @@ class SubmissionIntegrationTest {
 
     private static final String ADMIN_EMAIL = "admin@example.com";
     private static final String ADMIN_PASSWORD = "correct-password";
-    private static final byte[] PDF_BYTES =
-            "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
-                    .getBytes(StandardCharsets.US_ASCII);
+    private static final String PROBLEM_TEXTS = """
+            {
+              "PROBLEM": "Les étudiants manquent d'espaces de travail abordables.",
+              "REFRAMED_QUESTION": "Comment offrir un espace de travail abordable aux étudiants ?",
+              "OPTIMAL_IMPACT": "Réduire l'isolement et améliorer la réussite académique.",
+              "POSSIBLE_SOLUTIONS": "Plateforme de réservation, partenariats avec des cafés.",
+              "CONTEXT_CONSTRAINTS": "Budget limité, délais courts, contraintes municipales.",
+              "PITCH": "Un réseau d'espaces de travail étudiants, réservé en quelques clics."
+            }
+            """;
+    private static final String IDEATE_TEXTS = """
+            {
+              "MVP": "Une page de réservation manuelle via formulaire, livrable en 24 h sans budget.",
+              "SDG_INTERSECTION": "ODD 4, 8 et 11 : éducation, travail décent et villes durables.",
+              "WRITTEN_PITCH": "Problème : pas d'espace. Solution : réservation mutualisée. Valeur : coût divisé.",
+              "FEASIBILITY_TIMELINE": "Réaliste ; six à douze mois pour en faire une startup."
+            }
+            """;
+    private static final String PITCH_TEXTS = """
+            {
+              "PITCH": "Notre solution connecte les étudiants à des espaces de travail abordables."
+            }
+            """;
     private static final String VALID_LINKS = """
             {
               "BMC_CANVA": "https://canva.com/design/abc/view",
@@ -79,16 +91,6 @@ class SubmissionIntegrationTest {
               "INSTAGRAM": "https://instagram.com/team"
             }
             """;
-
-    private static final Path STORAGE_ROOT;
-
-    static {
-        try {
-            STORAGE_ROOT = Files.createTempDirectory("mario-submissions-test");
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-    }
 
     @Container
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
@@ -129,7 +131,6 @@ class SubmissionIntegrationTest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
-        registry.add("app.storage.local-root-dir", STORAGE_ROOT::toString);
     }
 
     @BeforeEach
@@ -143,29 +144,27 @@ class SubmissionIntegrationTest {
     }
 
     @Test
-    void submitsProblemPdfToUnlockedPhaseAndStoresFile() throws Exception {
+    void submitsProblemTextsToUnlockedPhaseAndStoresBlocks() throws Exception {
         Team team = seedTeam("Team Mushroom");
         unlock(team.getId(), PhaseCode.PROBLEM);
 
-        MvcResult result = submit(team.getId(), "PROBLEM", pdfFile(), null)
+        MvcResult result = submit(team.getId(), "PROBLEM", problemBody())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.phaseCode").value("PROBLEM"))
                 .andExpect(jsonPath("$.versionNumber").value(1))
                 .andExpect(jsonPath("$.status").value("PENDING_REVIEW"))
-                .andExpect(jsonPath("$.files[0].fileRole").value("PROBLEM_PDF"))
-                .andExpect(jsonPath("$.files[0].originalFilename").value("problem.pdf"))
+                .andExpect(jsonPath("$.texts.PROBLEM").exists())
+                .andExpect(jsonPath("$.texts.PITCH").exists())
+                .andExpect(jsonPath("$.links.length()").value(0))
+                .andExpect(jsonPath("$.genericLinks.length()").value(0))
                 .andExpect(jsonPath("$.review").doesNotExist())
                 .andReturn();
 
         String submissionId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
-        Map<String, Object> fileRow = jdbcTemplate.queryForMap(
-                "SELECT storage_bucket, storage_key, sha256, size_bytes FROM submission_files WHERE submission_id = ?::uuid",
-                UUID.fromString(submissionId));
-        String storageKey = (String) fileRow.get("storage_key");
-        assertThat(storageKey).doesNotContain("problem.pdf");
-        assertThat(Files.exists(STORAGE_ROOT.resolve((String) fileRow.get("storage_bucket")).resolve(storageKey)))
-                .isTrue();
-        assertThat(((Number) fileRow.get("size_bytes")).longValue()).isEqualTo(PDF_BYTES.length);
+        Integer blockCount = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM submission_texts WHERE submission_id = ?::uuid",
+                Integer.class, UUID.fromString(submissionId));
+        assertThat(blockCount).isEqualTo(6);
         Map<String, Object> submissionRow = jdbcTemplate.queryForMap(
                 "SELECT status, version_number, submitted_by_session_id FROM submissions WHERE id = ?::uuid",
                 UUID.fromString(submissionId));
@@ -177,95 +176,164 @@ class SubmissionIntegrationTest {
     void rejectsSubmissionToLockedPhaseAndInvalidPhases() throws Exception {
         Team team = seedTeam("Team Locked");
 
-        submit(team.getId(), "PROBLEM", pdfFile(), null)
+        submit(team.getId(), "PROBLEM", problemBody())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("PHASE_LOCKED"));
 
         unlock(team.getId(), PhaseCode.PROBLEM);
-        submit(team.getId(), "REGISTER", pdfFile(), null)
+        submit(team.getId(), "REGISTER", problemBody())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PHASE_NOT_CONTROLLABLE"));
-        submit(team.getId(), "UNKNOWN", pdfFile(), null)
+        submit(team.getId(), "UNKNOWN", problemBody())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PHASE"));
     }
 
     @Test
-    void validatesFileContentExtensionTypeAndSize() throws Exception {
+    void validatesTextBlocks() throws Exception {
         Team team = seedTeam("Team Validation");
         unlock(team.getId(), PhaseCode.PROBLEM);
 
-        MockMultipartFile fakePdf = new MockMultipartFile(
-                "file", "fake.pdf", "application/pdf", "not a pdf at all".getBytes(StandardCharsets.US_ASCII));
-        submit(team.getId(), "PROBLEM", fakePdf, null)
+        submit(team.getId(), "PROBLEM", "{}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("FILE_INVALID"));
+                .andExpect(jsonPath("$.code").value("TEXTS_INVALID"));
 
-        MockMultipartFile wrongExtension = new MockMultipartFile(
-                "file", "deck.txt", "application/pdf", PDF_BYTES);
-        submit(team.getId(), "PROBLEM", wrongExtension, null)
+        String missingBlock = PROBLEM_TEXTS.replace(
+                "\"OPTIMAL_IMPACT\": \"Réduire l'isolement et améliorer la réussite académique.\",", "");
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + missingBlock + "}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("FILE_INVALID"));
+                .andExpect(jsonPath("$.code").value("TEXTS_INVALID"));
 
-        MockMultipartFile wrongType = new MockMultipartFile(
-                "file", "deck.pdf", "text/plain", PDF_BYTES);
-        submit(team.getId(), "PROBLEM", wrongType, null)
+        String blankBlock = PROBLEM_TEXTS.replace(
+                "\"PROBLEM\": \"Les étudiants manquent d'espaces de travail abordables.\"",
+                "\"PROBLEM\": \"   \"");
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + blankBlock + "}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("FILE_INVALID"));
+                .andExpect(jsonPath("$.code").value("TEXTS_INVALID"));
 
-        MockMultipartFile empty = new MockMultipartFile("file", "empty.pdf", "application/pdf", new byte[0]);
-        submit(team.getId(), "PROBLEM", empty, null)
+        String unknownBlock = PROBLEM_TEXTS.replace(
+                "\"PITCH\": \"Un réseau d'espaces de travail étudiants, réservé en quelques clics.\"",
+                "\"PITCH\": \"Un réseau d'espaces.\", \"EXTRA\": \"bonus\"");
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + unknownBlock + "}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("FILE_INVALID"));
+                .andExpect(jsonPath("$.code").value("TEXTS_INVALID"));
 
-        MockMultipartFile oversized = new MockMultipartFile(
-                "file", "big.pdf", "application/pdf", new byte[2048]);
-        submit(team.getId(), "PROBLEM", oversized, null)
-                .andExpect(status().isPayloadTooLarge())
-                .andExpect(jsonPath("$.code").value("FILE_TOO_LARGE"));
+        String oversizedBlock = PROBLEM_TEXTS.replace(
+                "\"PROBLEM\": \"Les étudiants manquent d'espaces de travail abordables.\"",
+                "\"PROBLEM\": \"" + "x".repeat(10_001) + "\"");
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + oversizedBlock + "}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("TEXTS_INVALID"));
     }
 
     @Test
-    void ideateBuildRequiresPdfAndAllFiveNamedLinks() throws Exception {
+    void ideateBuildRequiresTextsAndAllFiveNamedLinks() throws Exception {
         Team team = seedTeam("Team Ideation");
         unlock(team.getId(), PhaseCode.IDEATE_BUILD);
 
-        submit(team.getId(), "IDEATE_BUILD", pdfFile(), null)
+        submit(team.getId(), "IDEATE_BUILD", "{\"texts\":" + IDEATE_TEXTS + "}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("LINKS_INVALID"));
 
         String missingLink = VALID_LINKS.replace(
                 "\"MARKETING_PLAN\": \"https://plan.example.com\",\n  \"INSTAGRAM\": \"https://instagram.com/team\"",
                 "\"MARKETING_PLAN\": \"https://plan.example.com\"");
-        submit(team.getId(), "IDEATE_BUILD", pdfFile(), missingLink)
+        submit(team.getId(), "IDEATE_BUILD", ideateBody(missingLink))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("LINKS_INVALID"));
 
         String badUrl = VALID_LINKS.replace("https://charter.example.com", "not-a-url");
-        submit(team.getId(), "IDEATE_BUILD", pdfFile(), badUrl)
+        submit(team.getId(), "IDEATE_BUILD", ideateBody(badUrl))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("LINKS_INVALID"));
 
         String missingKind = VALID_LINKS.replace(
                 "{ \"kind\": \"GITHUB\", \"url\": \"https://github.com/team/project\" }",
                 "\"https://github.com/team/project\"");
-        submit(team.getId(), "IDEATE_BUILD", pdfFile(), missingKind)
+        submit(team.getId(), "IDEATE_BUILD", ideateBody(missingKind))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("LINKS_INVALID"));
 
         String unknownKey = VALID_LINKS.replace(
                 "\"INSTAGRAM\": \"https://instagram.com/team\"",
                 "\"INSTAGRAM\": \"https://instagram.com/team\", \"EXTRA\": \"https://extra.example.com\"");
-        submit(team.getId(), "IDEATE_BUILD", pdfFile(), unknownKey)
+        submit(team.getId(), "IDEATE_BUILD", ideateBody(unknownKey))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("LINKS_INVALID"));
 
-        submit(team.getId(), "IDEATE_BUILD", pdfFile(), VALID_LINKS)
+        submit(team.getId(), "IDEATE_BUILD", ideateBody(VALID_LINKS))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.files[0].fileRole").value("IDEATION_PDF"))
+                .andExpect(jsonPath("$.texts.MVP").exists())
+                .andExpect(jsonPath("$.texts.length()").value(4))
                 .andExpect(jsonPath("$.links.length()").value(5))
                 .andExpect(jsonPath("$.links[1].linkType").value("IMPLEMENTATION"))
                 .andExpect(jsonPath("$.links[1].implementationKind").value("GITHUB"));
+    }
+
+    @Test
+    void rejectsMismatchedLinkPartsPerPhase() throws Exception {
+        Team team = seedTeam("Team Mismatch");
+        unlock(team.getId(), PhaseCode.PROBLEM);
+        unlock(team.getId(), PhaseCode.IDEATE_BUILD);
+
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + PROBLEM_TEXTS + ",\"links\":" + VALID_LINKS + "}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("LINKS_INVALID"));
+
+        submit(team.getId(), "IDEATE_BUILD", "{\"texts\":" + IDEATE_TEXTS + ",\"links\":" + VALID_LINKS
+                        + ",\"genericLinks\":[{\"url\":\"https://extra.example.com\"}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GENERIC_LINKS_INVALID"));
+    }
+
+    @Test
+    void pitchAcceptsOneTextBlockAndOptionalGenericLinks() throws Exception {
+        Team team = seedTeam("Team Pitch");
+        unlock(team.getId(), PhaseCode.PITCH);
+
+        submit(team.getId(), "PITCH", "{\"texts\":" + PITCH_TEXTS + "}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.texts.length()").value(1))
+                .andExpect(jsonPath("$.genericLinks.length()").value(0));
+    }
+
+    @Test
+    void validatesGenericLinks() throws Exception {
+        Team team = seedTeam("Team Generic");
+        unlock(team.getId(), PhaseCode.PROBLEM);
+
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + PROBLEM_TEXTS
+                        + ",\"genericLinks\":[{\"label\":\"Deck\",\"url\":\"not-a-url\"}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GENERIC_LINKS_INVALID"));
+
+        StringBuilder tooMany = new StringBuilder("{\"texts\":" + PROBLEM_TEXTS + ",\"genericLinks\":[");
+        for (int index = 0; index < 11; index++) {
+            if (index > 0) {
+                tooMany.append(',');
+            }
+            tooMany.append("{\"url\":\"https://link").append(index).append(".example.com\"}");
+        }
+        tooMany.append("]}");
+        submit(team.getId(), "PROBLEM", tooMany.toString())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GENERIC_LINKS_INVALID"));
+
+        String longLabel = "l".repeat(101);
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + PROBLEM_TEXTS
+                        + ",\"genericLinks\":[{\"label\":\"" + longLabel
+                        + "\",\"url\":\"https://deck.example.com\"}]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("GENERIC_LINKS_INVALID"));
+
+        submit(team.getId(), "PROBLEM", "{\"texts\":" + PROBLEM_TEXTS
+                        + ",\"genericLinks\":[{\"label\":\"Deck\",\"url\":\"https://deck.example.com\"},"
+                        + "{\"url\":\"https://video.example.com\"}]}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.genericLinks.length()").value(2))
+                .andExpect(jsonPath("$.genericLinks[0].label").value("Deck"))
+                .andExpect(jsonPath("$.genericLinks[0].url").value("https://deck.example.com"))
+                .andExpect(jsonPath("$.genericLinks[1].label").doesNotExist());
     }
 
     @Test
@@ -274,22 +342,22 @@ class SubmissionIntegrationTest {
         unlock(team.getId(), PhaseCode.PROBLEM);
         unlock(team.getId(), PhaseCode.PITCH);
 
-        String problemId = submitAndReturnId(team.getId(), "PROBLEM", pdfFile(), null);
-        submit(team.getId(), "PROBLEM", pdfFile(), null)
+        String problemId = submitAndReturnId(team.getId(), "PROBLEM", problemBody());
+        submit(team.getId(), "PROBLEM", problemBody())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("RESUBMISSION_NOT_ALLOWED"));
         review(problemId, "{\"decision\":\"REJECTED\",\"rejectionNote\":\"Missing detail.\","
                         + "\"resubmissionAllowed\":false}")
                 .andExpect(status().isCreated());
-        submit(team.getId(), "PROBLEM", pdfFile(), null)
+        submit(team.getId(), "PROBLEM", problemBody())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("RESUBMISSION_NOT_ALLOWED"));
 
-        String pitchId = submitAndReturnId(team.getId(), "PITCH", pdfFile(), null);
+        String pitchId = submitAndReturnId(team.getId(), "PITCH", pitchBody());
         review(pitchId, "{\"decision\":\"REJECTED\",\"rejectionNote\":\"Missing detail.\","
                         + "\"resubmissionAllowed\":true}")
                 .andExpect(status().isCreated());
-        String secondId = submitAndReturnId(team.getId(), "PITCH", pdfFile(), null);
+        String secondId = submitAndReturnId(team.getId(), "PITCH", pitchBody());
         assertThat(secondId).isNotEqualTo(pitchId);
         mockMvc.perform(get("/api/v1/participant/phases/PITCH/submissions")
                         .cookie(participantCookie(team.getId())))
@@ -297,6 +365,7 @@ class SubmissionIntegrationTest {
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].versionNumber").value(2))
                 .andExpect(jsonPath("$[1].versionNumber").value(1))
+                .andExpect(jsonPath("$[1].texts.PITCH").exists())
                 .andExpect(jsonPath("$[1].review.decision").value("REJECTED"))
                 .andExpect(jsonPath("$[1].review.rejectionNote").value("Missing detail."));
     }
@@ -305,12 +374,12 @@ class SubmissionIntegrationTest {
     void pendingOrApprovedSubmissionsBlockNewVersions() throws Exception {
         Team team = seedTeam("Team Approved");
         unlock(team.getId(), PhaseCode.PROBLEM);
-        String submissionId = submitAndReturnId(team.getId(), "PROBLEM", pdfFile(), null);
+        String submissionId = submitAndReturnId(team.getId(), "PROBLEM", problemBody());
 
         review(submissionId, "{\"decision\":\"APPROVED\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.decision").value("APPROVED"));
-        submit(team.getId(), "PROBLEM", pdfFile(), null)
+        submit(team.getId(), "PROBLEM", problemBody())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("RESUBMISSION_NOT_ALLOWED"));
         assertThat(phaseUnlocked(team.getId(), PhaseCode.PITCH)).isFalse();
@@ -320,7 +389,7 @@ class SubmissionIntegrationTest {
     void reviewValidatesDecisionAndImmutableHistory() throws Exception {
         Team team = seedTeam("Team Review");
         unlock(team.getId(), PhaseCode.PROBLEM);
-        String submissionId = submitAndReturnId(team.getId(), "PROBLEM", pdfFile(), null);
+        String submissionId = submitAndReturnId(team.getId(), "PROBLEM", problemBody());
 
         review(submissionId, "{\"decision\":\"MAYBE\"}")
                 .andExpect(status().isBadRequest())
@@ -365,7 +434,7 @@ class SubmissionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.submissions.PROBLEM").doesNotExist());
 
-        String submissionId = submitAndReturnId(team.getId(), "PROBLEM", pdfFile(), null);
+        String submissionId = submitAndReturnId(team.getId(), "PROBLEM", problemBody());
         mockMvc.perform(get("/api/v1/participant/me").cookie(participant))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.submissions.PROBLEM.versionNumber").value(1))
@@ -385,7 +454,7 @@ class SubmissionIntegrationTest {
         Team teamA = seedTeam("Team Alpha");
         Team teamB = seedTeam("Team Beta");
         unlock(teamA.getId(), PhaseCode.PROBLEM);
-        submitAndReturnId(teamA.getId(), "PROBLEM", pdfFile(), null);
+        submitAndReturnId(teamA.getId(), "PROBLEM", problemBody());
 
         mockMvc.perform(get("/api/v1/participant/phases/PROBLEM/submissions")
                         .cookie(participantCookie(teamB.getId())))
@@ -406,8 +475,8 @@ class SubmissionIntegrationTest {
         Team teamB = seedTeam("Team Beta");
         unlock(teamA.getId(), PhaseCode.PROBLEM);
         unlock(teamB.getId(), PhaseCode.PROBLEM);
-        String rejectedId = submitAndReturnId(teamA.getId(), "PROBLEM", pdfFile(), null);
-        submitAndReturnId(teamB.getId(), "PROBLEM", pdfFile(), null);
+        String rejectedId = submitAndReturnId(teamA.getId(), "PROBLEM", problemBody());
+        submitAndReturnId(teamB.getId(), "PROBLEM", problemBody());
         review(rejectedId, "{\"decision\":\"REJECTED\",\"resubmissionAllowed\":true}")
                 .andExpect(status().isCreated());
 
@@ -437,20 +506,22 @@ class SubmissionIntegrationTest {
     }
 
     @Test
-    void adminDetailIncludesFilesLinksAndVersionHistory() throws Exception {
+    void adminDetailIncludesTextsLinksAndVersionHistory() throws Exception {
         Team team = seedTeam("Team Detail");
         unlock(team.getId(), PhaseCode.IDEATE_BUILD);
-        String firstId = submitAndReturnId(team.getId(), "IDEATE_BUILD", pdfFile(), VALID_LINKS);
+        String firstId = submitAndReturnId(team.getId(), "IDEATE_BUILD", ideateBody(VALID_LINKS));
         review(firstId, "{\"decision\":\"REJECTED\",\"rejectionNote\":\"v1 note\",\"resubmissionAllowed\":true}")
                 .andExpect(status().isCreated());
-        String secondId = submitAndReturnId(team.getId(), "IDEATE_BUILD", pdfFile(), VALID_LINKS);
+        String secondId = submitAndReturnId(team.getId(), "IDEATE_BUILD", ideateBody(VALID_LINKS));
 
         mockMvc.perform(get("/api/v1/admin/submissions/{id}", secondId).cookie(adminCookie))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.team.name").value("Team Detail"))
                 .andExpect(jsonPath("$.versionNumber").value(2))
-                .andExpect(jsonPath("$.files.length()").value(1))
+                .andExpect(jsonPath("$.texts.length()").value(4))
+                .andExpect(jsonPath("$.texts.SDG_INTERSECTION").exists())
                 .andExpect(jsonPath("$.links.length()").value(5))
+                .andExpect(jsonPath("$.genericLinks.length()").value(0))
                 .andExpect(jsonPath("$.versions.length()").value(2))
                 .andExpect(jsonPath("$.versions[1].review.rejectionNote").value("v1 note"));
         mockMvc.perform(get("/api/v1/admin/submissions/{id}", UUID.randomUUID()).cookie(adminCookie))
@@ -459,62 +530,23 @@ class SubmissionIntegrationTest {
     }
 
     @Test
-    void downloadUrlIsAdminOnlyAndLocalLinkIsOneTime() throws Exception {
-        Team team = seedTeam("Team Download");
-        unlock(team.getId(), PhaseCode.PROBLEM);
-        String submissionId = submitAndReturnId(team.getId(), "PROBLEM", pdfFile(), null);
-        String fileId = jdbcTemplate.queryForObject(
-                "SELECT id FROM submission_files WHERE submission_id = ?::uuid",
-                String.class, UUID.fromString(submissionId));
-
-        mockMvc.perform(get("/api/v1/admin/submissions/{id}/files/{fileId}/download-url", submissionId, fileId)
-                        .cookie(participantCookie(team.getId())))
-                .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/admin/submissions/{id}/files/{fileId}/download-url", submissionId, fileId))
-                .andExpect(status().isUnauthorized());
-
-        MvcResult result = mockMvc.perform(
-                        get("/api/v1/admin/submissions/{id}/files/{fileId}/download-url", submissionId, fileId)
-                                .cookie(adminCookie))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.url").exists())
-                .andReturn();
-        String url = JsonPath.read(result.getResponse().getContentAsString(), "$.url");
-        assertThat(url).startsWith("/api/v1/files/local/");
-
-        MvcResult download = mockMvc.perform(get(url))
-                .andExpect(status().isOk())
-                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
-                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment")))
-                .andReturn();
-        assertThat(download.getResponse().getContentAsByteArray()).isEqualTo(PDF_BYTES);
-
-        mockMvc.perform(get(url))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
-        mockMvc.perform(get("/api/v1/admin/submissions/{id}/files/{fileId}/download-url",
-                        submissionId, UUID.randomUUID()).cookie(adminCookie))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
-    }
-
-    @Test
     void submitRequiresParticipantSessionAndCsrf() throws Exception {
         Team team = seedTeam("Team Security");
         unlock(team.getId(), PhaseCode.PROBLEM);
 
         CsrfResult anonymousCsrf = participantCsrf(new Cookie("PARTICIPANT_SESSION", "invalid-token"));
-        mockMvc.perform(multipart("/api/v1/participant/phases/PROBLEM/submissions")
-                        .file(pdfFile())
+        mockMvc.perform(post("/api/v1/participant/phases/PROBLEM/submissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(problemBody())
                         .cookie(anonymousCsrf.csrfCookie())
                         .header("X-XSRF-TOKEN", anonymousCsrf.token()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
 
         Cookie participant = participantCookie(team.getId());
-        mockMvc.perform(multipart("/api/v1/participant/phases/PROBLEM/submissions")
-                        .file(pdfFile())
+        mockMvc.perform(post("/api/v1/participant/phases/PROBLEM/submissions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(problemBody())
                         .cookie(participant))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
@@ -533,7 +565,7 @@ class SubmissionIntegrationTest {
             tasks.add(() -> {
                 ready.countDown();
                 start.await();
-                return submit(team.getId(), "PROBLEM", pdfFile(), null)
+                return submit(team.getId(), "PROBLEM", problemBody())
                         .andReturn().getResponse().getStatus();
             });
         }
@@ -554,28 +586,31 @@ class SubmissionIntegrationTest {
         assertThat(count).isEqualTo(1);
     }
 
-    private MockMultipartFile pdfFile() {
-        return new MockMultipartFile("file", "problem.pdf", "application/pdf", PDF_BYTES);
+    private String problemBody() {
+        return "{\"texts\":" + PROBLEM_TEXTS + "}";
     }
 
-    private org.springframework.test.web.servlet.ResultActions submit(
-            UUID teamId, String phase, MockMultipartFile file, String links) throws Exception {
+    private String ideateBody(String links) {
+        return "{\"texts\":" + IDEATE_TEXTS + ",\"links\":" + links + "}";
+    }
+
+    private String pitchBody() {
+        return "{\"texts\":" + PITCH_TEXTS + "}";
+    }
+
+    private org.springframework.test.web.servlet.ResultActions submit(UUID teamId, String phase, String body)
+            throws Exception {
         Cookie participant = participantCookie(teamId);
         CsrfResult csrf = participantCsrf(participant);
-        org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder builder =
-                multipart("/api/v1/participant/phases/{phase}/submissions", phase)
-                .file(file)
+        return mockMvc.perform(post("/api/v1/participant/phases/{phase}/submissions", phase)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
                 .cookie(csrf.sessionCookie(), csrf.csrfCookie())
-                .header("X-XSRF-TOKEN", csrf.token());
-        if (links != null) {
-            builder.param("links", links);
-        }
-        return mockMvc.perform(builder);
+                .header("X-XSRF-TOKEN", csrf.token()));
     }
 
-    private String submitAndReturnId(UUID teamId, String phase, MockMultipartFile file, String links)
-            throws Exception {
-        MvcResult result = submit(teamId, phase, file, links)
+    private String submitAndReturnId(UUID teamId, String phase, String body) throws Exception {
+        MvcResult result = submit(teamId, phase, body)
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -585,7 +620,7 @@ class SubmissionIntegrationTest {
             throws Exception {
         return mockMvc.perform(withAdminCsrf(
                         post("/api/v1/admin/submissions/{id}/reviews", submissionId))
-                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
 
@@ -605,7 +640,7 @@ class SubmissionIntegrationTest {
 
     private void loginAdmin() throws Exception {
         MvcResult login = mockMvc.perform(post("/api/v1/admin/auth/login")
-                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + ADMIN_EMAIL + "\",\"password\":\"" + ADMIN_PASSWORD + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -662,8 +697,9 @@ class SubmissionIntegrationTest {
     private void cleanDatabase() {
         jdbcTemplate.execute("DELETE FROM audit_logs");
         jdbcTemplate.execute("DELETE FROM submission_reviews");
+        jdbcTemplate.execute("DELETE FROM submission_texts");
         jdbcTemplate.execute("DELETE FROM submission_links");
-        jdbcTemplate.execute("DELETE FROM submission_files");
+        jdbcTemplate.execute("DELETE FROM submission_generic_links");
         jdbcTemplate.execute("DELETE FROM submissions");
         jdbcTemplate.execute("DELETE FROM spring_session_attributes");
         jdbcTemplate.execute("DELETE FROM spring_session");

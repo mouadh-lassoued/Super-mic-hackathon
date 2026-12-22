@@ -2,6 +2,12 @@
 
 This folder contains the project context and implementation guidance for rebuilding the hackathon platform from zero.
 
+> **Owner revisions 2026-12-22 (M9), superseding parts of these original requirements:**
+> submissions are structured text blocks + links (no PDFs, no file storage — see
+> `../milestone-9-text-submissions.md`); the experimental registration frontend was removed
+> (registration is API-only for partner teams; the repo ships the participant shell and the admin
+> platform). The backend registration API, team-code email flow, and all other requirements stand.
+
 ## Read these files in order
 
 1. `PROJECT_CONTEXT.md` — the product overview and agreed operating model.

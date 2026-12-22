@@ -10,21 +10,20 @@ import com.supermariohackathon.admin.team.api.PageResponse;
 import com.supermariohackathon.admin.team.api.UpdateTeamRequest;
 import com.supermariohackathon.entity.PhaseCode;
 import com.supermariohackathon.entity.Submission;
-import com.supermariohackathon.entity.SubmissionFile;
 import com.supermariohackathon.entity.Team;
 import com.supermariohackathon.entity.TeamMember;
 import com.supermariohackathon.entity.TeamPhaseAccess;
 import com.supermariohackathon.exception.ApiException;
 import com.supermariohackathon.repository.ParticipantSessionRepository;
-import com.supermariohackathon.repository.SubmissionFileRepository;
+import com.supermariohackathon.repository.SubmissionGenericLinkRepository;
 import com.supermariohackathon.repository.SubmissionLinkRepository;
 import com.supermariohackathon.repository.SubmissionRepository;
 import com.supermariohackathon.repository.SubmissionReviewRepository;
+import com.supermariohackathon.repository.SubmissionTextRepository;
 import com.supermariohackathon.repository.TeamMemberRepository;
 import com.supermariohackathon.repository.TeamPhaseAccessRepository;
 import com.supermariohackathon.repository.TeamRepository;
 import com.supermariohackathon.security.AdminPrincipal;
-import com.supermariohackathon.storage.FileStorage;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,10 +55,10 @@ public class AdminTeamService {
     private final TeamPhaseAccessRepository teamPhaseAccessRepository;
     private final ParticipantSessionRepository participantSessionRepository;
     private final SubmissionRepository submissionRepository;
-    private final SubmissionFileRepository submissionFileRepository;
+    private final SubmissionTextRepository submissionTextRepository;
     private final SubmissionLinkRepository submissionLinkRepository;
+    private final SubmissionGenericLinkRepository submissionGenericLinkRepository;
     private final SubmissionReviewRepository submissionReviewRepository;
-    private final FileStorage fileStorage;
     private final AuditLogWriter auditLogWriter;
 
     public AdminTeamService(
@@ -68,20 +67,20 @@ public class AdminTeamService {
             TeamPhaseAccessRepository teamPhaseAccessRepository,
             ParticipantSessionRepository participantSessionRepository,
             SubmissionRepository submissionRepository,
-            SubmissionFileRepository submissionFileRepository,
+            SubmissionTextRepository submissionTextRepository,
             SubmissionLinkRepository submissionLinkRepository,
+            SubmissionGenericLinkRepository submissionGenericLinkRepository,
             SubmissionReviewRepository submissionReviewRepository,
-            FileStorage fileStorage,
             AuditLogWriter auditLogWriter) {
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
         this.teamPhaseAccessRepository = teamPhaseAccessRepository;
         this.participantSessionRepository = participantSessionRepository;
         this.submissionRepository = submissionRepository;
-        this.submissionFileRepository = submissionFileRepository;
+        this.submissionTextRepository = submissionTextRepository;
         this.submissionLinkRepository = submissionLinkRepository;
+        this.submissionGenericLinkRepository = submissionGenericLinkRepository;
         this.submissionReviewRepository = submissionReviewRepository;
-        this.fileStorage = fileStorage;
         this.auditLogWriter = auditLogWriter;
     }
 
@@ -285,18 +284,6 @@ public class AdminTeamService {
         List<TeamPhaseAccess> accesses = teamPhaseAccessRepository.findByTeamId(teamId);
         List<Submission> submissions = submissionRepository.findByTeamId(teamId);
         List<UUID> submissionIds = submissions.stream().map(Submission::getId).toList();
-        List<SubmissionFile> files = submissionIds.isEmpty()
-                ? List.of()
-                : submissionFileRepository.findBySubmissionIdIn(submissionIds);
-
-        int storageCleanupFailures = 0;
-        for (SubmissionFile file : files) {
-            try {
-                fileStorage.delete(file.getStorageBucket(), file.getStorageKey());
-            } catch (RuntimeException exception) {
-                storageCleanupFailures++;
-            }
-        }
 
         Map<String, Object> oldValue = new LinkedHashMap<>();
         oldValue.put("name", team.getName());
@@ -311,14 +298,14 @@ public class AdminTeamService {
         metadata.put("teamId", teamId);
         metadata.put("memberCount", members.size());
         metadata.put("submissionCount", submissions.size());
-        metadata.put("storageCleanupFailures", storageCleanupFailures);
         auditLogWriter.record(
                 principal.adminId(), "TEAM_DELETED", "TEAM", teamId.toString(), oldValue, null, metadata);
 
         if (!submissionIds.isEmpty()) {
             submissionReviewRepository.deleteBySubmissionIdIn(submissionIds);
+            submissionTextRepository.deleteBySubmissionIdIn(submissionIds);
             submissionLinkRepository.deleteBySubmissionIdIn(submissionIds);
-            submissionFileRepository.deleteBySubmissionIdIn(submissionIds);
+            submissionGenericLinkRepository.deleteBySubmissionIdIn(submissionIds);
             // derived deletes are queued in the persistence context; flush them before the
             // immediate batch delete of submissions, which the child rows still reference
             submissionReviewRepository.flush();

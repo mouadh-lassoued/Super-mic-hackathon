@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        app: [registration, participant, admin]
+        app: [participant, admin]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

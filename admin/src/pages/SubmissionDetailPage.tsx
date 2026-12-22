@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { adminApi } from '../api/admin'
 import { ApiError } from '../api/client'
-import { appConfig } from '../config/env'
 import type { SubmissionDetail } from '../api/types'
 import { PHASE_LABELS } from '../phases'
 
@@ -17,6 +16,19 @@ const LINK_LABELS: Record<string, string> = {
   GRAPHIC_CHARTER: 'Graphic charter',
   MARKETING_PLAN: 'Marketing plan',
   INSTAGRAM: 'Instagram',
+}
+
+const TEXT_BLOCK_LABELS: Record<string, string> = {
+  PROBLEM: 'Problem',
+  REFRAMED_QUESTION: 'Reframed question',
+  OPTIMAL_IMPACT: 'Optimal impact',
+  POSSIBLE_SOLUTIONS: 'Possible solutions',
+  CONTEXT_CONSTRAINTS: 'Context & constraints',
+  PITCH: 'Pitch',
+  MVP: 'MVP (24 h, no budget)',
+  SDG_INTERSECTION: '3-SDG intersection',
+  WRITTEN_PITCH: 'Written pitch',
+  FEASIBILITY_TIMELINE: 'Feasibility & timeline',
 }
 
 export default function SubmissionDetailPage({ submissionId, onBack, onOpenSubmission }: Props) {
@@ -40,17 +52,6 @@ export default function SubmissionDetailPage({ submissionId, onBack, onOpenSubmi
   useEffect(() => {
     void load()
   }, [load])
-
-  async function download(fileId: string) {
-    setError(null)
-    try {
-      const { url } = await adminApi.downloadUrl(submissionId, fileId)
-      const absolute = url.startsWith('/') ? `${appConfig.apiBaseUrl}${url}` : url
-      window.open(absolute, '_blank', 'noopener')
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Unable to create the download link.')
-    }
-  }
 
   async function submitReview(event: React.FormEvent) {
     event.preventDefault()
@@ -97,24 +98,20 @@ export default function SubmissionDetailPage({ submissionId, onBack, onOpenSubmi
       {notice && <p className="banner success" role="status">{notice}</p>}
 
       <div className="card section">
-        <h3>Files</h3>
-        {detail.files.length === 0 ? (
-          <p className="hint">No files.</p>
+        <h3>Text blocks</h3>
+        {Object.keys(detail.texts).length === 0 ? (
+          <p className="hint">No text blocks.</p>
         ) : (
-          <ul className="plain-list">
-            {detail.files.map((file) => (
-              <li key={file.id}>
-                {file.originalFilename} ({Math.ceil(file.sizeBytes / 1024)} KB, {file.fileRole}){' '}
-                <button type="button" className="secondary" onClick={() => void download(file.id)}>
-                  Download
-                </button>
-              </li>
-            ))}
-          </ul>
+          Object.entries(detail.texts).map(([block, content]) => (
+            <div key={block} className="text-block">
+              <h4>{TEXT_BLOCK_LABELS[block] ?? block}</h4>
+              <p style={{ whiteSpace: 'pre-wrap' }}>{content}</p>
+            </div>
+          ))
         )}
 
         <h3>Links</h3>
-        {detail.links.length === 0 ? (
+        {detail.links.length === 0 && detail.genericLinks.length === 0 ? (
           <p className="hint">No links.</p>
         ) : (
           <ul className="plain-list">
@@ -122,6 +119,12 @@ export default function SubmissionDetailPage({ submissionId, onBack, onOpenSubmi
               <li key={link.linkType}>
                 <strong>{LINK_LABELS[link.linkType] ?? link.linkType}</strong>
                 {link.implementationKind && <span className="muted"> ({link.implementationKind})</span>}:{' '}
+                <a href={link.url} target="_blank" rel="noopener noreferrer">{link.url}</a>
+              </li>
+            ))}
+            {detail.genericLinks.map((link) => (
+              <li key={link.url}>
+                <strong>{link.label ?? 'Link'}</strong>:{' '}
                 <a href={link.url} target="_blank" rel="noopener noreferrer">{link.url}</a>
               </li>
             ))}

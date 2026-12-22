@@ -7,8 +7,7 @@
 backend/target/
 backend/.mvn/wrapper/maven-wrapper.jar
 
-# Local submission file storage (STORAGE_PROVIDER=local)
-data/uploads/
+# Orphaned local uploads from the pre-M9 PDF storage (dev runs only; safe to delete)
 backend/data/
 
 # Frontends

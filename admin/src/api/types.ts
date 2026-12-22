@@ -71,15 +71,7 @@ export type ParticipantSessionInfo = {
   active: boolean
 }
 
-export type SubmissionFileSummary = {
-  id: string
-  fileRole: 'PROBLEM_PDF' | 'IDEATION_PDF' | 'PITCH_DECK'
-  originalFilename: string
-  mimeType: string
-  sizeBytes: number
-  sha256: string
-  uploadedAt: string
-}
+export type GenericLink = { label: string | null; url: string }
 
 export type SubmissionLinkSummary = {
   linkType: 'BMC_CANVA' | 'IMPLEMENTATION' | 'GRAPHIC_CHARTER' | 'MARKETING_PLAN' | 'INSTAGRAM'
@@ -122,8 +114,9 @@ export type SubmissionDetail = {
   versionNumber: number
   status: SubmissionStatus
   submittedAt: string
-  files: SubmissionFileSummary[]
+  texts: Record<string, string>
   links: SubmissionLinkSummary[]
+  genericLinks: GenericLink[]
   review: SubmissionReviewSummary | null
   versions: SubmissionVersionSummary[]
 }

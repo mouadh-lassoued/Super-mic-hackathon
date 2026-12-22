@@ -1,23 +1,25 @@
 # Runbook — Deployment & Event-Day Operations (M8)
 
 Topology decision (owner, 2026-12-22): **Option A — one parent domain** for all apps, e.g.
-`register.<domain>`, `play.<domain>`, `admin.<domain>`, `api.<domain>`. Different origins but
-**same-site**, so the existing `SameSite=Lax` cookies keep working; no `SameSite=None` redesign needed.
+`play.<domain>`, `admin.<domain>`, `api.<domain>` (plus any partner-team frontends). Different origins
+but **same-site**, so the existing `SameSite=Lax` cookies keep working; no `SameSite=None` redesign needed.
 
-Scope decisions: the **admin platform is the event frontend**; the registration app is experimental
-only; the participant experience will be built by other teams on top of the backend API. The backend
-API contract is **frozen for external consumers** — only additive changes are allowed.
+Scope decisions: the **admin platform is the event frontend**; the experimental registration frontend
+was removed 2026-12-22 (registration is API-only); the participant experience will be built by other
+teams on top of the backend API. The backend
+API contract is **frozen for external consumers** — only additive changes are allowed. (M9,
+2026-12-22: owner-approved breaking revision before launch — PDF uploads replaced by text blocks +
+links; the freeze applies to the M9 contract.)
 
 ## Architecture
 
 - Frontends: static builds (`npm run build` → `dist/`) on any static host with custom domains
   (Vercel / Netlify / Cloudflare Pages / S3+CDN). SPA fallback to `index.html`.
 - Backend: **single instance** (owner decision) on an always-on host (Fly.io / Render / Railway / VPS).
-  In-memory rate limiting and local download tokens are per-instance by design; do not scale
-  horizontally without moving them to a shared store.
+  In-memory rate limiting is per-instance by design; do not scale horizontally without moving it
+  to a shared store.
 - Database: Supabase PostgreSQL (production). Local dev: `docker compose up -d postgres`.
-- Storage: Supabase Storage private bucket when provisioned; until then `STORAGE_PROVIDER=local`
-  (filesystem) — acceptable only for dev/testing, not for the event.
+- No file storage: since M9 submissions are text blocks + links stored in PostgreSQL.
 - Email: Resend (provisioned). Verify the sending domain (SPF/DKIM) before the event.
 
 ## Required production environment (backend)
@@ -28,10 +30,8 @@ API contract is **frozen for external consumers** — only additive changes are 
 | `TEAM_CODE_PEPPER` | Strong random secret, **generated once** — rotating it invalidates all existing team codes |
 | `TEAM_CODE_ENCRYPTION_KEY` | 32 random bytes, Base64 (`openssl rand -base64 32`) |
 | `COOKIE_SECURE` | `true` (HTTPS everywhere) |
-| `CORS_ALLOWED_ORIGINS` | Exact frontend origins, e.g. `https://admin.<domain>,https://play.<domain>,https://register.<domain>` |
+| `CORS_ALLOWED_ORIGINS` | Exact frontend origins, e.g. `https://admin.<domain>,https://play.<domain>` plus partner-team origins |
 | `FORWARD_HEADERS_STRATEGY` | `framework` (default) — only valid behind the platform proxy (see below) |
-| `STORAGE_PROVIDER` | `supabase` once the bucket exists |
-| `SUPABASE_PROJECT_URL` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_STORAGE_BUCKET` | Backend-only secrets; bucket **private** |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Verified sender on the event domain |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Leave unset; provision via `admin-seed.sql` instead |
 | `REGISTRATION_MAX_ATTEMPTS` / `REGISTRATION_RATE_LIMIT_WINDOW` | Defaults `10` / `5m` per IP |
@@ -45,17 +45,9 @@ in frontend env.
    trusts these headers (`forward-headers-strategy: framework`) to resolve client IPs for rate
    limiting. Never expose the backend port directly to the internet — spoofed forwarded headers
    would defeat the per-IP limits.
-2. **Request body size ≥ 21 MB** (e.g. nginx `client_max_body_size 21m;`) — Spring allows 20 MB files
-   / 21 MB requests; proxy defaults (nginx: 1 MB) would reject uploads with 413.
-3. Upload timeouts ≥ 60s for 20 MB files on slow connections.
-4. TLS termination at the edge; forward `X-Forwarded-Proto: https` so secure-cookie handling is correct.
-
-## Supabase Storage activation (when provisioned)
-
-1. Create bucket `submissions`, **public access OFF**.
-2. Set `STORAGE_PROVIDER=supabase` + project URL + service-role key; restart.
-3. Privacy smoke test: upload a file via the API, then `GET` the raw object URL without a signature
-   → must be denied; the admin `download-url` endpoint must return a working signed URL (~60s TTL).
+2. Request body size: submissions are JSON (six blocks × 10 000 chars max ≈ 60 KB plus links);
+   a 1 MB proxy limit is ample. No upload timeouts needed.
+3. TLS termination at the edge; forward `X-Forwarded-Proto: https` so secure-cookie handling is correct.
 
 ## Backups & monitoring
 
@@ -72,19 +64,17 @@ in frontend env.
 
 ## Event-day checklist
 
-- [ ] HTTPS on all four hostnames; `COOKIE_SECURE=true`
+- [ ] HTTPS on all hostnames (admin, play, api, partner frontends); `COOKIE_SECURE=true`
 - [ ] `CORS_ALLOWED_ORIGINS` exact; login works from the admin frontend
-- [ ] Real secrets set (pepper/encryption key/DB/Resend/Supabase); dev defaults absent
+- [ ] Real secrets set (pepper/encryption key/DB/Resend); dev defaults absent
 - [ ] Admin seed applied; all 5 organizers can log in
 - [ ] Resend sending domain verified; test registration delivers a real email
-- [ ] Storage private + signed downloads verified (or local mode consciously accepted for a dry run)
-- [ ] Proxy body size ≥ 21 MB; a 20 MB PDF upload succeeds
 - [ ] Rate limits behave per-client behind the proxy (failed logins from one IP don't lock others)
 - [ ] DB backup + restore drill done
-- [ ] Smoke journey: register → verify code → unlock phase → submit PDF → review → score → dashboard
+- [ ] Smoke journey: register → verify code → unlock phase → submit text blocks + links → review → score → dashboard
 
 ## Smoke test (post-deploy)
 
-Run the manual journeys from `docs/milestone-5-submissions.md` / `milestone-7-frontend-integration.md`
-against the production URLs with a test team, then delete the test team via the admin UI
-(full cascade incl. stored files) and confirm the audit record.
+Run the manual journeys from `docs/milestone-9-text-submissions.md` (submission format) and
+`milestone-7-frontend-integration.md` (app flows) against the production URLs with a test team,
+then delete the test team via the admin UI (full cascade) and confirm the audit record.

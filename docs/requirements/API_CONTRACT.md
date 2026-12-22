@@ -57,14 +57,14 @@ Return:
 Do not return other teams' data.
 
 ### Submit phase deliverables
-Accept the payload for the phase:
-- PROBLEM: PDF.
-- IDEATE_BUILD: PDF plus five named links.
-- PITCH: Pitch Deck file.
+Accept the payload for the phase (revised by owner 2026-12-22 — text blocks and links, no PDFs):
+- PROBLEM: six required text blocks (the six requirement questions); optional labeled generic links.
+- IDEATE_BUILD: four required text blocks plus five named links.
+- PITCH: one required pitch text block; optional labeled generic links.
 
 Behavior:
 - Reject submissions to locked phases.
-- Validate required files and links.
+- Validate required text blocks and links.
 - Create a new submission version.
 - Permit a new version only when the previous submission was rejected and resubmission was allowed.
 - Do not permit participants to set their own status, score, reviewer, or approval state.

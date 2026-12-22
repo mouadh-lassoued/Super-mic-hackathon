@@ -2,7 +2,6 @@ package com.supermariohackathon.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -23,7 +22,6 @@ import com.supermariohackathon.repository.TeamRepository;
 import com.supermariohackathon.security.RateLimitService;
 import jakarta.servlet.http.Cookie;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +39,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -65,9 +62,19 @@ class ScoringAndDashboardIntegrationTest {
 
     private static final String ADMIN_EMAIL = "admin@example.com";
     private static final String ADMIN_PASSWORD = "correct-password";
-    private static final byte[] PDF_BYTES =
-            "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
-                    .getBytes(StandardCharsets.US_ASCII);
+    private static final String PROBLEM_TEXTS = """
+            {
+              "PROBLEM": "Problème de test.",
+              "REFRAMED_QUESTION": "Question de test ?",
+              "OPTIMAL_IMPACT": "Impact de test.",
+              "POSSIBLE_SOLUTIONS": "Solutions de test.",
+              "CONTEXT_CONSTRAINTS": "Contraintes de test.",
+              "PITCH": "Pitch de test."
+            }
+            """;
+    private static final String PITCH_TEXTS = """
+            { "PITCH": "Pitch de test." }
+            """;
 
     @Container
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
@@ -441,10 +448,11 @@ class ScoringAndDashboardIntegrationTest {
         String token = JsonPath.read(csrfResult.getResponse().getContentAsString(), "$.token");
         Cookie csrfCookie = csrfResult.getResponse().getCookie("XSRF-TOKEN");
         assertThat(csrfCookie).isNotNull();
-        MockMultipartFile file = new MockMultipartFile("file", "problem.pdf", "application/pdf", PDF_BYTES);
+        String texts = "PITCH".equals(phase) ? PITCH_TEXTS : PROBLEM_TEXTS;
         MvcResult result = mockMvc.perform(
-                        multipart("/api/v1/participant/phases/{phase}/submissions", phase)
-                                .file(file)
+                        post("/api/v1/participant/phases/{phase}/submissions", phase)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"texts\":" + texts + "}")
                                 .cookie(participant, csrfCookie)
                                 .header("X-XSRF-TOKEN", token))
                 .andExpect(status().isCreated())
@@ -518,8 +526,9 @@ class ScoringAndDashboardIntegrationTest {
         jdbcTemplate.execute("DELETE FROM audit_logs");
         jdbcTemplate.execute("DELETE FROM phase_scores");
         jdbcTemplate.execute("DELETE FROM submission_reviews");
+        jdbcTemplate.execute("DELETE FROM submission_texts");
         jdbcTemplate.execute("DELETE FROM submission_links");
-        jdbcTemplate.execute("DELETE FROM submission_files");
+        jdbcTemplate.execute("DELETE FROM submission_generic_links");
         jdbcTemplate.execute("DELETE FROM submissions");
         jdbcTemplate.execute("DELETE FROM spring_session_attributes");
         jdbcTemplate.execute("DELETE FROM spring_session");

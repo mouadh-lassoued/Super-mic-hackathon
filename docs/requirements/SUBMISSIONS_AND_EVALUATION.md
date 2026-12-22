@@ -2,13 +2,15 @@
 
 This file records the deliverables exactly as provided by the project owner. Keep the French wording intact in participant-facing instructions unless the product owner supplies revised copy.
 
+> **Owner revision 2026-12-22 (M9):** PDF uploads are removed. Submissions are now structured text blocks plus links. The questions below become the required text blocks (six for Phase 1, four for Phase 2); Phase 3 is one pitch text block plus optional links. The French wording is unchanged and labels the text blocks in the participant UI.
+
 ## Phase 1 — PROBLÉMATIQUE
 
-**Evaluation:** Technical team  
-**Maximum score:** 20 points  
-**Required deliverable:** One PDF document
+**Evaluation:** Technical team
+**Maximum score:** 20 points
+**Required deliverable:** Six text blocks answering the questions below (was: one PDF document)
 
-The PDF must contain answers to:
+The text blocks must answer:
 
 1. Quel est le problème que vous essayez de résoudre ?
 2. Reformulez le problème sous forme de question.
@@ -19,11 +21,11 @@ The PDF must contain answers to:
 
 ## Phase 2 — IDÉATION, MVP ET IMPLÉMENTATION
 
-**Evaluation:** Technical team  
-**Maximum score:** 20 points  
-**Required deliverables:** One PDF document and five links
+**Evaluation:** Technical team
+**Maximum score:** 20 points
+**Required deliverables:** Four text blocks and five links (was: one PDF document and five links)
 
-### PDF contents
+### Text block contents
 
 1. Quelle solution minimale (MVP) pourriez-vous livrer en 24 h et sans budget ?
 2. À l’intersection de quels 3 ODD (Objectifs de Développement Durable) se situe votre projet, et pourquoi ?
@@ -42,11 +44,11 @@ The backend should represent these as distinct named fields rather than one undi
 
 ## Phase 3 — PITCH
 
-**Evaluation:** Jury  
-**Maximum score:** 60 points  
-**Required deliverable:** Pitch Deck upload.
+**Evaluation:** Jury
+**Maximum score:** 60 points
+**Required deliverable:** One pitch text block plus optional labeled links (deck, video, project page…). Was: Pitch Deck upload.
 
-The detailed jury rubric, file format, and file size limit have not yet been supplied. Do not invent them.
+The detailed jury rubric has not yet been supplied. Do not invent it.
 
 ## Overall scoring
 

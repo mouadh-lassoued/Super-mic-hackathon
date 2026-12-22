@@ -20,15 +20,7 @@ export type ParticipantMeResponse = {
   submissions: Record<ControllablePhase, SubmissionState>
 }
 
-export type SubmissionFileSummary = {
-  id: string
-  fileRole: 'PROBLEM_PDF' | 'IDEATION_PDF' | 'PITCH_DECK'
-  originalFilename: string
-  mimeType: string
-  sizeBytes: number
-  sha256: string
-  uploadedAt: string
-}
+export type GenericLink = { label: string | null; url: string }
 
 export type LinkType = 'BMC_CANVA' | 'IMPLEMENTATION' | 'GRAPHIC_CHARTER' | 'MARKETING_PLAN' | 'INSTAGRAM'
 
@@ -52,8 +44,9 @@ export type SubmissionResponse = {
   versionNumber: number
   status: SubmissionStatus
   submittedAt: string
-  files: SubmissionFileSummary[]
+  texts: Record<string, string>
   links: SubmissionLinkSummary[]
+  genericLinks: GenericLink[]
   review: SubmissionReviewSummary | null
 }
 
@@ -63,4 +56,10 @@ export type LinksPayload = {
   GRAPHIC_CHARTER: string
   MARKETING_PLAN: string
   INSTAGRAM: string
+}
+
+export type SubmissionPayload = {
+  texts: Record<string, string>
+  links?: LinksPayload
+  genericLinks?: GenericLink[]
 }
