@@ -26,6 +26,16 @@ Production (Supabase): paste the contents of `docs/runbooks/admin-seed.sql` into
 
 The env-based bootstrap (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) is optional and independent: it creates one extra admin at startup if configured and absent. For the event, prefer the seed and leave the bootstrap env unset.
 
+## Set passwords with the script (Compose deployment)
+
+On the server, from the repository root, with the `api` container running:
+
+```bash
+bash scripts/seed-admins.sh
+```
+
+It creates the accounts listed at the top of the script, or resets their password if they already exist. Each run generates a new random password per account and prints it once, so copy them straight away. It targets whatever database the running backend uses.
+
 ## Rotate a password
 
 1. Generate a new BCrypt hash for the new password (any BCrypt tool; cost 10, `$2a$`), e.g. with the backend's own encoder via `jshell` and `spring-security-crypto`.
