@@ -127,3 +127,13 @@ Deliverables:
 Tests: 72 backend (Testcontainers) + 22 admin + 19 participant, all passing; both frontend builds typecheck.
 
 Implementation record: [Milestone 9 — Text + link submissions](milestone-9-text-submissions.md).
+
+## M9b — Member phone numbers (complete)
+
+Owner request 2026-12-24: members carry a full name, email, university, and phone number. `phone` is required (owner decision 2026-12-25, ≤ 30 characters) and `university` stays optional. This is a coordinated breaking change for registration clients.
+
+Deliverables: `V5__member_phone.sql`, phone in registration and admin member add/edit/detail, audit snapshots, and the admin member table and forms.
+
+Tests: 78 backend (Testcontainers) + 25 admin, all passing.
+
+Implementation record: [Milestone 9b — Member phone numbers](milestone-9b-member-phone.md).

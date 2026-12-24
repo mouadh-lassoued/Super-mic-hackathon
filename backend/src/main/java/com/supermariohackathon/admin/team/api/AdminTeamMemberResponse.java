@@ -8,6 +8,7 @@ public record AdminTeamMemberResponse(
         String fullName,
         String email,
         String university,
+        String phone,
         Instant createdAt,
         Instant updatedAt) {
 }

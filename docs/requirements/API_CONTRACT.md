@@ -21,7 +21,7 @@ Required capabilities:
 Accept:
 - Team registration fields (exact team-level fields still need confirmation).
 - An array of 3–5 members.
-- Each member's full name, email, and optional university.
+- Each member's full name, email, phone number, and optional university (phone added by owner 2026-12-24).
 
 Behavior:
 - Validate team size.

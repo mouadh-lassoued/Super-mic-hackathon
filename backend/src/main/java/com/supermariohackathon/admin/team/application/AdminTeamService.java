@@ -199,7 +199,7 @@ public class AdminTeamService {
         }
 
         TeamMember member = new TeamMember(
-                teamId, normalized.fullName(), normalized.email(), normalized.university());
+                teamId, normalized.fullName(), normalized.email(), normalized.university(), normalized.phone());
         try {
             teamMemberRepository.saveAndFlush(member);
         } catch (DataIntegrityViolationException exception) {
@@ -233,7 +233,7 @@ public class AdminTeamService {
         }
 
         Map<String, Object> oldValue = memberSnapshot(member);
-        member.update(normalized.fullName(), normalized.email(), normalized.university());
+        member.update(normalized.fullName(), normalized.email(), normalized.university(), normalized.phone());
         try {
             teamMemberRepository.saveAndFlush(member);
         } catch (DataIntegrityViolationException exception) {
@@ -352,7 +352,8 @@ public class AdminTeamService {
         String university = request.university() == null || request.university().isBlank()
                 ? null
                 : request.university().trim();
-        return new NormalizedMember(fullName, email, university);
+        String phone = request.phone().trim();
+        return new NormalizedMember(fullName, email, university, phone);
     }
 
     private Map<String, Boolean> defaultPhaseStates() {
@@ -368,6 +369,7 @@ public class AdminTeamService {
         snapshot.put("fullName", member.getFullName());
         snapshot.put("email", member.getEmail());
         snapshot.put("university", member.getUniversity());
+        snapshot.put("phone", member.getPhone());
         return snapshot;
     }
 
@@ -377,6 +379,7 @@ public class AdminTeamService {
                 member.getFullName(),
                 member.getEmail(),
                 member.getUniversity(),
+                member.getPhone(),
                 member.getCreatedAt(),
                 member.getUpdatedAt());
     }
@@ -407,6 +410,6 @@ public class AdminTeamService {
                 HttpStatus.CONFLICT, "EMAIL_ALREADY_REGISTERED", "A member email address is already registered");
     }
 
-    private record NormalizedMember(String fullName, String email, String university) {
+    private record NormalizedMember(String fullName, String email, String university, String phone) {
     }
 }

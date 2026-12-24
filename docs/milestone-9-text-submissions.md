@@ -79,6 +79,6 @@ team-facing API reference PDF (`docs/api-reference.pdf`) is regenerated from thi
 
 ## Follow-ups
 
-- Send the regenerated `docs/api-reference.pdf` to the partner teams for re-validation (the previous
+- (Superseded 2026-12-25: the PDF was removed; send `docs/api-reference.md` instead.) Send the regenerated `docs/api-reference.pdf` to the partner teams for re-validation (the previous
   PDF described the PDF-upload contract and is obsolete).
 - Deployment proceeds per `docs/runbooks/deployment.md` (storage steps removed).

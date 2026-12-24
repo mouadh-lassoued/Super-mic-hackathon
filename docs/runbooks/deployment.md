@@ -9,7 +9,7 @@ was removed 2026-12-22 (registration is API-only); the participant experience wi
 teams on top of the backend API. The backend
 API contract is **frozen for external consumers** — only additive changes are allowed. (M9,
 2026-12-22: owner-approved breaking revision before launch — PDF uploads replaced by text blocks +
-links; the freeze applies to the M9 contract.)
+links; the freeze applies to the M9 contract. M9b, 2026-12-25: member `phone` became required.)
 
 ## Architecture
 
@@ -33,9 +33,11 @@ publishes no ports — only Caddy can reach it.
 2. RDS PostgreSQL 17, **not publicly accessible**; its security group allows 5432 only from the
    EC2 security group. Note the RDS endpoint, database, and credentials.
 3. Clone the repo on the instance; create the root `.env` with the production values below
-   (`DB_URL=jdbc:postgresql://<rds-endpoint>:5432/<db>?sslmode=require`, real pepper/encryption
-   key, `COOKIE_SECURE=true`, exact `CORS_ALLOWED_ORIGINS`, Resend sender). Leave
-   `ADMIN_EMAIL`/`ADMIN_PASSWORD` unset.
+   (`API_DB_URL=jdbc:postgresql://<rds-endpoint>:5432/<db>?sslmode=require`,
+   `API_DB_USERNAME`, `API_DB_PASSWORD`, real pepper/encryption key, `COOKIE_SECURE=true`,
+   exact `CORS_ALLOWED_ORIGINS`, Resend sender). Leave `ADMIN_EMAIL`/`ADMIN_PASSWORD` unset.
+   The compose `api` service maps `API_DB_*` to the backend's `DB_*`; plain `DB_*` in `.env`
+   is for host-run development only and is ignored by the container.
 4. Point the `Caddyfile` hostname at the instance (DNS A record) — Caddy obtains certificates
    automatically on first start. Add frontend sites/static serving to the Caddyfile as needed.
 5. `docker compose up -d --build`. Flyway migrates RDS on first boot. The bundled `postgres`

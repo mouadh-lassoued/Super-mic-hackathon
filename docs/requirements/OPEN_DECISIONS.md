@@ -33,7 +33,7 @@ The owner explicitly postponed event closure until a later team meeting. Do not 
 - Participants use personal laptops.
 - Teams contain 3–5 members.
 - One member registers the whole team.
-- Member fields: full name, email, optional university.
+- Member fields: full name, email, phone number, optional university (phone added by owner 2026-12-24).
 - Same six-digit team code is emailed to every member.
 - Only admins can edit team data after registration.
 - Team code creates a device-scoped session.

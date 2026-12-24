@@ -60,14 +60,14 @@ Request:
 {
   "name": "Team Mushroom",
   "members": [
-    { "fullName": "Mario Rossi", "email": "mario@example.com", "university": "Uni" },
-    { "fullName": "Luigi Bianchi", "email": "luigi@example.com" },
-    { "fullName": "Peach Moreau", "email": "peach@example.com", "university": "Uni" }
+    { "fullName": "Mario Rossi", "email": "mario@example.com", "university": "Uni", "phone": "+216 20 123 456" },
+    { "fullName": "Luigi Bianchi", "email": "luigi@example.com", "phone": "+216 20 123 457" },
+    { "fullName": "Peach Moreau", "email": "peach@example.com", "university": "Uni", "phone": "+216 20 123 458" }
   ]
 }
 ```
 
-`name` is the confirmed team-level registration field. Team names and member emails are unique case-insensitively.
+`name` is the confirmed team-level registration field. Team names and member emails are unique case-insensitively. Each member requires `fullName`, `email`, and `phone` (≤ 30 chars, added in V5; trimmed, no format restriction); `university` (≤ 200 chars) is optional. A missing or blank phone returns `400 VALIDATION_FAILED`.
 
 Response `201`:
 
@@ -262,13 +262,13 @@ The session ID in the path is the `participant_sessions.id` UUID, scoped to `{te
 
 Team detail returns `id`, `name`, `memberCount`, `members`, `phases` (an array of phase-access objects), `activeParticipantSessionCount`, `createdAt`, and `updatedAt`. Only the team name is editable at team level; `PATCH` accepts `{ "name": "Team Mushroom Renamed" }` and returns the updated detail. Team names remain unique case-insensitively.
 
-Member add/edit accepts `fullName`, `email`, and optional `university`:
+Member add/edit requires `fullName`, `email`, and `phone` (≤ 30 chars); `university` is optional. `PATCH` takes the full member object, so `phone` must be sent on every edit:
 
 ```json
-{ "fullName": "Toad", "email": "toad@example.com", "university": "Uni" }
+{ "fullName": "Toad", "email": "toad@example.com", "university": "Uni", "phone": "+216 20 123 456" }
 ```
 
-The backend trims names, lowercases emails, and treats blank `university` as `null`. Member emails remain globally unique case-insensitively. Adding a sixth member returns `409 TEAM_MEMBER_LIMIT_REACHED`; removing a member when three remain returns `409 TEAM_MEMBER_MINIMUM_REQUIRED`. Member additions and edits do not issue or resend the team verification code. Team/member mutations lock the team row and write audit records in the same transaction.
+The backend trims names, lowercases emails, and treats a blank `university` as `null`. A missing or blank `phone` returns `400 VALIDATION_FAILED`. Member responses include `phone`, which is `null` only for members registered before V5. Member emails remain globally unique case-insensitively. Adding a sixth member returns `409 TEAM_MEMBER_LIMIT_REACHED`; removing a member when three remain returns `409 TEAM_MEMBER_MINIMUM_REQUIRED`. Member additions and edits do not issue or resend the team verification code. Team/member mutations lock the team row and write audit records in the same transaction.
 
 `DELETE /api/v1/admin/teams/{teamId}` returns `204` and permanently deletes the team under a row lock: members, phase access, participant sessions, email deliveries, scores, and **all submissions with their text blocks, links, and reviews**. A `TEAM_DELETED` audit record captures a snapshot (name, members, phase states, submission count) in the same transaction. Unknown teams return `404 TEAM_NOT_FOUND`. The admin UI requires an explicit confirmation dialog stating the team name and consequences. Participant sessions of a deleted team stop authenticating immediately.
 

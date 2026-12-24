@@ -86,9 +86,9 @@ class RegistrationRateLimitIntegrationTest {
                         {
                           "name": "%s",
                           "members": [
-                            {"fullName": "Member A", "email": "a-%s@example.com"},
-                            {"fullName": "Member B", "email": "b-%s@example.com"},
-                            {"fullName": "Member C", "email": "c-%s@example.com"}
+                            {"fullName": "Member A", "email": "a-%s@example.com", "phone": "+216 20 000 000"},
+                            {"fullName": "Member B", "email": "b-%s@example.com", "phone": "+216 20 000 000"},
+                            {"fullName": "Member C", "email": "c-%s@example.com", "phone": "+216 20 000 000"}
                           ]
                         }
                         """.formatted(name, slug, slug, slug)));

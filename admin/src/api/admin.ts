@@ -18,7 +18,12 @@ import type {
   TeamSummary,
 } from './types'
 
-export type MemberPayload = { fullName: string; email: string; university?: string | null }
+export type MemberPayload = {
+  fullName: string
+  email: string
+  university?: string | null
+  phone: string
+}
 
 export type BulkUnlockPayload = {
   teamIds?: string[]

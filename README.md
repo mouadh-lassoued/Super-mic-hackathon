@@ -184,10 +184,10 @@ docker compose config
 - [`docs/architecture.md`](docs/architecture.md) — architecture and integration boundaries
 - [`docs/database.md`](docs/database.md) — PostgreSQL schema and ER diagram
 - [`docs/api-contract.md`](docs/api-contract.md) — REST API contract (frozen as of M9)
-- [`docs/api-reference.pdf`](docs/api-reference.pdf) — team-facing integration reference (M9)
+- [`docs/api-reference.md`](docs/api-reference.md) — team-facing integration reference (member phone required)
 - [`docs/security.md`](docs/security.md) — authentication, authorization, and security design
 - [`docs/roadmap.md`](docs/roadmap.md) — implementation milestones and test strategy
-- Milestone implementation records: [1](docs/milestone-1-foundation.md), [2](docs/milestone-2-registration.md), [3](docs/milestone-3-authentication.md), [4](docs/milestone-4-admin-management.md), [5](docs/milestone-5-submissions.md), [6](docs/milestone-6-scoring-dashboard.md), [7](docs/milestone-7-frontend-integration.md), [7b](docs/milestone-7b-team-deletion.md), [7c](docs/milestone-7c-dark-mode.md), [8](docs/milestone-8-hardening.md), [9](docs/milestone-9-text-submissions.md)
+- Milestone implementation records: [1](docs/milestone-1-foundation.md), [2](docs/milestone-2-registration.md), [3](docs/milestone-3-authentication.md), [4](docs/milestone-4-admin-management.md), [5](docs/milestone-5-submissions.md), [6](docs/milestone-6-scoring-dashboard.md), [7](docs/milestone-7-frontend-integration.md), [7b](docs/milestone-7b-team-deletion.md), [7c](docs/milestone-7c-dark-mode.md), [8](docs/milestone-8-hardening.md), [9](docs/milestone-9-text-submissions.md), [9b](docs/milestone-9b-member-phone.md)
 - [`docs/runbooks/deployment.md`](docs/runbooks/deployment.md) — deployment & event-day operations runbook
 - [`docs/runbooks/admin-provisioning.md`](docs/runbooks/admin-provisioning.md) — admin account provisioning runbook
 - [`docs/requirements/`](docs/requirements/) — product requirements and open decisions
@@ -197,7 +197,7 @@ docker compose config
 Milestones 1–9 provide the full backend and two functional frontends:
 
 - Spring Boot backend with PostgreSQL/Flyway migrations, health endpoint, CORS, security baseline, and centralized Problem Details error handling.
-- Public team registration API (`POST /api/v1/registration/teams`) with 3–5 member validation, unique team names and member emails, transactional inserts, and team phase-access initialization. No registration frontend ships in this repo — partner teams build against the API.
+- Public team registration API (`POST /api/v1/registration/teams`) with 3–5 member validation (each member: full name, email, phone, optional university), unique team names and member emails, transactional inserts, and team phase-access initialization. No registration frontend ships in this repo — partner teams build against the API.
 - Six-digit team codes stored as HMAC hashes with temporary AES-GCM ciphertext; asynchronous Resend dispatch to every member with retry/backoff and idempotency keys; admin code resend/regeneration.
 - Admin auth (Spring Session JDBC, BCrypt, rate limiting) and participant device sessions (hashed tokens, revocable, multiple devices per team); CSRF cookie tokens on all cookie-authenticated mutations.
 - Admin team/member/phase management with 3–5 limits, bulk unlock safeguards, permanent team deletion (full cascade), and audit logging; all admins have equal permissions (jury included).

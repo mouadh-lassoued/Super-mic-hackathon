@@ -71,4 +71,4 @@ Record admin actions for:
 
 ## Privacy
 
-Collect only the stated participant information: full name, email, and optional university, plus any team-level fields explicitly approved by the product owner. Do not invent extra personal data fields.
+Collect only the stated participant information: full name, email, phone number (added by owner 2026-12-24), and optional university, plus any team-level fields explicitly approved by the product owner. Do not invent extra personal data fields.

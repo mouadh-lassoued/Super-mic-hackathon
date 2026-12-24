@@ -14,6 +14,7 @@ A team must have at least 3 and at most 5 members. The backend must enforce this
 For every member, collect:
 - Full name (required)
 - Email address (required)
+- Phone number (required; added by owner 2026-12-24)
 - University (optional)
 
 ### FR-REG-04 — Registration immutability for participants

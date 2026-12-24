@@ -49,7 +49,7 @@ Still to decide:
 
 1. One member registers the entire team through the registration frontend.
 2. A team must contain between 3 and 5 members, inclusive.
-3. Each member has a full name, email, and optional university.
+3. Each member has a full name, email, phone number, and optional university (phone added by owner 2026-12-24).
 4. On successful registration, the team is created.
 5. One shared six-digit code is generated for the team.
 6. The same team code is emailed to every registered member.

@@ -26,6 +26,7 @@ Suggested attributes:
 - `full_name`
 - `email`
 - `university` (nullable)
+- `phone` (required; added by owner 2026-12-24)
 - `created_at`
 - `updated_at`
 

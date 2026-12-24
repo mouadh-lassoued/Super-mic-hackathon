@@ -5,7 +5,7 @@ This directory contains the approved architecture and implementation guidance fo
 - [Architecture](architecture.md)
 - [Database design](database.md)
 - [API contract](api-contract.md)
-- [API Reference v1 (PDF)](api-reference.pdf) — team-facing integration contract, frozen as of M9 (text + link submissions; regenerated 2026-12-22)
+- [API Reference v1 (Markdown)](api-reference.md) — team-facing integration contract, M9 text + link submissions (updated 2026-12-25, member phone required)
 - [Security architecture](security.md)
 - [Implementation roadmap](roadmap.md)
 - [Milestone 1 — Project foundation](milestone-1-foundation.md)
@@ -19,6 +19,7 @@ This directory contains the approved architecture and implementation guidance fo
 - [Milestone 7c — Dark mode](milestone-7c-dark-mode.md)
 - [Milestone 8 — Hardening](milestone-8-hardening.md)
 - [Milestone 9 — Text + link submissions (PDFs removed)](milestone-9-text-submissions.md)
+- [Milestone 9b — Member phone numbers](milestone-9b-member-phone.md)
 - Runbooks: [deployment & event-day operations](runbooks/deployment.md), [admin provisioning](runbooks/admin-provisioning.md)
 - [Requirements](requirements/README.md) — original product requirements, context, and open decisions
 

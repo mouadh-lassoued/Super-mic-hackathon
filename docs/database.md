@@ -1,6 +1,6 @@
 # Database Design (Proposed)
 
-> Flyway migrations are applied incrementally: `V1__baseline.sql`, `V2__core_schema.sql`, and `V3__admin_sessions.sql`. Milestones 4 and 5 use the existing core tables and add no migration.
+> Flyway migrations are applied incrementally: `V1__baseline.sql`, `V2__core_schema.sql`, `V3__admin_sessions.sql`, `V4__text_submissions.sql` (M9: `submission_files` dropped; `submission_texts` + `submission_generic_links` added), and `V5__member_phone.sql` (required member phone). Note: sections below still describe some pre-M9 details; the migrations are the authoritative schema.
 
 ## Conventions
 
@@ -42,6 +42,7 @@ Seeded reference table.
 - `full_name VARCHAR(200) NOT NULL`
 - `email VARCHAR(320) NOT NULL`
 - `university VARCHAR(200) NULL`
+- `phone VARCHAR(30)` — required, added in `V5__member_phone.sql`; trimmed in the service layer. Enforced by `chk_team_members_phone_required` (`phone IS NOT NULL AND btrim(phone) <> ''`), created `NOT VALID`: every insert or update needs a phone, while members registered before V5 keep `NULL` until an admin edits them.
 - `created_at`, `updated_at TIMESTAMPTZ NOT NULL`
 - Indexes: `(team_id)`, `lower(email)`.
 - Unique constraint: member emails are unique case-insensitively across all teams.

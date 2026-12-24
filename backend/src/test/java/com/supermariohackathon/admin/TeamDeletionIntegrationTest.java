@@ -256,7 +256,8 @@ class TeamDeletionIntegrationTest {
                     team.getId(),
                     "Member " + index,
                     "member" + index + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com",
-                    null));
+                    null,
+                    "+216 20 000 000"));
         }
         teamMemberRepository.saveAllAndFlush(members);
         List<TeamPhaseAccess> accesses = new ArrayList<>();

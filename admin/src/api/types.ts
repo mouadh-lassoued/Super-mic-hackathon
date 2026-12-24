@@ -31,6 +31,7 @@ export type TeamMember = {
   fullName: string
   email: string
   university: string | null
+  phone: string | null
   createdAt: string
   updatedAt: string
 }

@@ -10,15 +10,16 @@ type Props = {
   onBack: () => void
 }
 
-type MemberForm = { fullName: string; email: string; university: string }
+type MemberForm = { fullName: string; email: string; university: string; phone: string }
 
-const emptyMemberForm: MemberForm = { fullName: '', email: '', university: '' }
+const emptyMemberForm: MemberForm = { fullName: '', email: '', university: '', phone: '' }
 
 function toPayload(form: MemberForm): MemberPayload {
   return {
     fullName: form.fullName.trim(),
     email: form.email.trim(),
     university: form.university.trim() || null,
+    phone: form.phone.trim(),
   }
 }
 
@@ -184,7 +185,7 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Name</th><th>Email</th><th>University</th><th>Actions</th></tr>
+              <tr><th>Name</th><th>Email</th><th>University</th><th>Phone</th><th>Actions</th></tr>
             </thead>
             <tbody>
               {team.members.map((member) => (
@@ -219,10 +220,19 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
                         />
                       </td>
                       <td>
+                        <input
+                          aria-label="Edit phone"
+                          value={editing.form.phone}
+                          onChange={(event) =>
+                            setEditing({ ...editing, form: { ...editing.form, phone: event.target.value } })
+                          }
+                        />
+                      </td>
+                      <td>
                         <button
                           type="button"
                           className="primary"
-                          disabled={busy}
+                          disabled={busy || !editing.form.phone.trim()}
                           onClick={() =>
                             void run(async () => {
                               await adminApi.updateMember(teamId, member.id, toPayload(editing.form))
@@ -242,6 +252,7 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
                       <td>{member.fullName}</td>
                       <td>{member.email}</td>
                       <td>{member.university ?? '—'}</td>
+                      <td>{member.phone ?? '—'}</td>
                       <td>
                         <button
                           type="button"
@@ -253,6 +264,7 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
                                 fullName: member.fullName,
                                 email: member.email,
                                 university: member.university ?? '',
+                                phone: member.phone ?? '',
                               },
                             })
                           }
@@ -307,10 +319,16 @@ export default function TeamDetailPage({ teamId, onBack }: Props) {
             value={newMember.university}
             onChange={(event) => setNewMember({ ...newMember, university: event.target.value })}
           />
+          <input
+            aria-label="New member phone"
+            placeholder="Phone"
+            value={newMember.phone}
+            onChange={(event) => setNewMember({ ...newMember, phone: event.target.value })}
+          />
           <button
             type="submit"
             className="primary"
-            disabled={busy || team.memberCount >= 5 || !newMember.fullName.trim() || !newMember.email.trim()}
+            disabled={busy || team.memberCount >= 5 || !newMember.fullName.trim() || !newMember.email.trim() || !newMember.phone.trim()}
           >
             Add
           </button>

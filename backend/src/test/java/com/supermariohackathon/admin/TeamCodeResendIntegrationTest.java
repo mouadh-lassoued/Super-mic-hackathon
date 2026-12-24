@@ -94,7 +94,7 @@ class TeamCodeResendIntegrationTest {
 
         mockMvc.perform(withCsrf(post("/api/v1/admin/teams/{teamId}/members", teamId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"New Member\",\"email\":\"new-resend@example.com\"}"))
+                        .content("{\"fullName\":\"New Member\",\"email\":\"new-resend@example.com\",\"phone\":\"+216 20 000 000\"}"))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(withCsrf(post("/api/v1/admin/teams/{teamId}/code/resend", teamId)))
@@ -215,9 +215,9 @@ class TeamCodeResendIntegrationTest {
                                 {
                                   "name": "%s",
                                   "members": [
-                                    {"fullName": "Member A", "email": "a-%s@example.com"},
-                                    {"fullName": "Member B", "email": "b-%s@example.com"},
-                                    {"fullName": "Member C", "email": "c-%s@example.com"}
+                                    {"fullName": "Member A", "email": "a-%s@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Member B", "email": "b-%s@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Member C", "email": "c-%s@example.com", "phone": "+216 20 000 000"}
                                   ]
                                 }
                                 """.formatted(name, slug, slug, slug)))

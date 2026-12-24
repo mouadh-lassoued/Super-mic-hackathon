@@ -28,6 +28,9 @@ public class TeamMember {
     @Column(length = 200)
     private String university;
 
+    @Column(length = 30)
+    private String phone;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -37,12 +40,13 @@ public class TeamMember {
     protected TeamMember() {
     }
 
-    public TeamMember(UUID teamId, String fullName, String email, String university) {
+    public TeamMember(UUID teamId, String fullName, String email, String university, String phone) {
         this.id = UUID.randomUUID();
         this.teamId = teamId;
         this.fullName = fullName;
         this.email = email;
         this.university = university;
+        this.phone = phone;
     }
 
     @PrePersist
@@ -77,6 +81,10 @@ public class TeamMember {
         return university;
     }
 
+    public String getPhone() {
+        return phone;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -85,9 +93,10 @@ public class TeamMember {
         return updatedAt;
     }
 
-    public void update(String fullName, String email, String university) {
+    public void update(String fullName, String email, String university, String phone) {
         this.fullName = fullName;
         this.email = email;
         this.university = university;
+        this.phone = phone;
     }
 }

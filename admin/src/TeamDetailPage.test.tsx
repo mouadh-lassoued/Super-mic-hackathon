@@ -6,13 +6,22 @@ import { ApiError } from './api/client'
 import type { TeamDetail } from './api/types'
 
 vi.mock('./api/admin', () => ({
-  adminApi: { team: vi.fn(), sessions: vi.fn(), deleteTeam: vi.fn(), resendCode: vi.fn() },
+  adminApi: {
+    team: vi.fn(),
+    sessions: vi.fn(),
+    deleteTeam: vi.fn(),
+    resendCode: vi.fn(),
+    addMember: vi.fn(),
+    updateMember: vi.fn(),
+  },
 }))
 
 const mockedTeam = vi.mocked(adminApi.team)
 const mockedSessions = vi.mocked(adminApi.sessions)
 const mockedDeleteTeam = vi.mocked(adminApi.deleteTeam)
 const mockedResendCode = vi.mocked(adminApi.resendCode)
+const mockedAddMember = vi.mocked(adminApi.addMember)
+const mockedUpdateMember = vi.mocked(adminApi.updateMember)
 
 function detail(): TeamDetail {
   return {
@@ -25,6 +34,7 @@ function detail(): TeamDetail {
         fullName: 'Mario Rossi',
         email: 'mario@example.com',
         university: null,
+        phone: '+216 20 123 456',
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
       },
@@ -101,5 +111,65 @@ describe('TeamDetailPage deletion', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm resend' }))
     await waitFor(() => expect(mockedResendCode).toHaveBeenCalledWith('team-1'))
     expect(await screen.findByRole('status')).toHaveTextContent('New code generated (generation 2)')
+  })
+
+  it('shows member phone numbers in the table', async () => {
+    render(<TeamDetailPage teamId="team-1" onBack={vi.fn()} />)
+    expect(await screen.findByText('+216 20 123 456')).toBeInTheDocument()
+  })
+
+  it('requires a phone when adding a member and sends it', async () => {
+    mockedAddMember.mockResolvedValue({
+      id: 'member-2',
+      fullName: 'New Member',
+      email: 'new@example.com',
+      university: null,
+      phone: '+216 99 888 777',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    })
+    render(<TeamDetailPage teamId="team-1" onBack={vi.fn()} />)
+    fireEvent.change(await screen.findByLabelText('New member full name'), {
+      target: { value: 'New Member' },
+    })
+    fireEvent.change(screen.getByLabelText('New member email'), { target: { value: 'new@example.com' } })
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('New member phone'), { target: { value: '+216 99 888 777' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() =>
+      expect(mockedAddMember).toHaveBeenCalledWith('team-1', {
+        fullName: 'New Member',
+        email: 'new@example.com',
+        university: null,
+        phone: '+216 99 888 777',
+      }),
+    )
+  })
+
+  it('prefills the phone when editing a member and does not allow clearing it', async () => {
+    mockedUpdateMember.mockResolvedValue({
+      id: 'member-1',
+      fullName: 'Mario Rossi',
+      email: 'mario@example.com',
+      university: null,
+      phone: '+216 20 123 456',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    })
+    render(<TeamDetailPage teamId="team-1" onBack={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Edit phone')).toHaveValue('+216 20 123 456')
+    fireEvent.change(screen.getByLabelText('Edit phone'), { target: { value: '  ' } })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Edit phone'), { target: { value: '+216 20 123 456' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mockedUpdateMember).toHaveBeenCalledWith('team-1', 'member-1', {
+        fullName: 'Mario Rossi',
+        email: 'mario@example.com',
+        university: null,
+        phone: '+216 20 123 456',
+      }),
+    )
   })
 })

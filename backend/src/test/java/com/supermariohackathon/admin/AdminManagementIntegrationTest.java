@@ -259,7 +259,7 @@ class AdminManagementIntegrationTest {
 
         String addedResponse = mockMvc.perform(withCsrf(post("/api/v1/admin/teams/{teamId}/members", team.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"  Toad  \",\"email\":\"TOAD@Example.com\",\"university\":\"  \"}"))
+                        .content("{\"fullName\":\"  Toad  \",\"email\":\"TOAD@Example.com\",\"university\":\"  \",\"phone\":\"+216 20 000 000\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.fullName").value("Toad"))
                 .andExpect(jsonPath("$.email").value("toad@example.com"))
@@ -276,20 +276,20 @@ class AdminManagementIntegrationTest {
 
         mockMvc.perform(withCsrf(post("/api/v1/admin/teams/{teamId}/members", team.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Yoshi\",\"email\":\"yoshi@example.com\"}"))
+                        .content("{\"fullName\":\"Yoshi\",\"email\":\"yoshi@example.com\",\"phone\":\"+216 20 000 000\"}"))
                 .andExpect(status().isCreated());
         assertThat(teamMemberRepository.countByTeamId(team.getId())).isEqualTo(5);
 
         mockMvc.perform(withCsrf(post("/api/v1/admin/teams/{teamId}/members", team.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Bowser\",\"email\":\"bowser@example.com\"}"))
+                        .content("{\"fullName\":\"Bowser\",\"email\":\"bowser@example.com\",\"phone\":\"+216 20 000 000\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("TEAM_MEMBER_LIMIT_REACHED"));
         assertThat(teamMemberRepository.countByTeamId(team.getId())).isEqualTo(5);
 
         mockMvc.perform(withCsrf(patch("/api/v1/admin/teams/{teamId}/members/{memberId}", team.getId(), toadId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Toadstool\",\"email\":\"toadstool@example.com\",\"university\":\"Uni\"}"))
+                        .content("{\"fullName\":\"Toadstool\",\"email\":\"toadstool@example.com\",\"university\":\"Uni\",\"phone\":\"+216 20 000 000\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fullName").value("Toadstool"))
                 .andExpect(jsonPath("$.email").value("toadstool@example.com"))
@@ -302,7 +302,7 @@ class AdminManagementIntegrationTest {
 
         mockMvc.perform(withCsrf(patch("/api/v1/admin/teams/{teamId}/members/{memberId}", team.getId(), toadId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Toadstool\",\"email\":\"mario@example.com\"}"))
+                        .content("{\"fullName\":\"Toadstool\",\"email\":\"mario@example.com\",\"phone\":\"+216 20 000 000\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
 
@@ -327,7 +327,7 @@ class AdminManagementIntegrationTest {
                 .andExpect(jsonPath("$.code").value("MEMBER_NOT_FOUND"));
         mockMvc.perform(withCsrf(post("/api/v1/admin/teams/{teamId}/members", UUID.randomUUID()))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Ghost\",\"email\":\"ghost@example.com\"}"))
+                        .content("{\"fullName\":\"Ghost\",\"email\":\"ghost@example.com\",\"phone\":\"+216 20 000 000\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("TEAM_NOT_FOUND"));
     }
@@ -343,8 +343,8 @@ class AdminManagementIntegrationTest {
         AdminPrincipal principal = principal();
 
         List<String> outcomes = runConcurrently(
-                () -> addMemberOutcome(team.getId(), new AdminTeamMemberRequest("Yoshi", "yoshi@example.com", null), principal),
-                () -> addMemberOutcome(team.getId(), new AdminTeamMemberRequest("Bowser", "bowser@example.com", null), principal));
+                () -> addMemberOutcome(team.getId(), new AdminTeamMemberRequest("Yoshi", "yoshi@example.com", null, "+216 20 000 000"), principal),
+                () -> addMemberOutcome(team.getId(), new AdminTeamMemberRequest("Bowser", "bowser@example.com", null, "+216 20 000 000"), principal));
 
         assertThat(outcomes).containsExactlyInAnyOrder("OK", "TEAM_MEMBER_LIMIT_REACHED");
         assertThat(teamMemberRepository.countByTeamId(team.getId())).isEqualTo(5);
@@ -713,7 +713,7 @@ class AdminManagementIntegrationTest {
         Team team = new Team(name, "hash-" + shortId(), null);
         teamRepository.saveAndFlush(team);
         List<TeamMember> teamMembers = Arrays.stream(members)
-                .map(member -> new TeamMember(team.getId(), member.fullName(), member.email(), member.university()))
+                .map(member -> new TeamMember(team.getId(), member.fullName(), member.email(), member.university(), "+216 20 000 000"))
                 .toList();
         teamMemberRepository.saveAllAndFlush(teamMembers);
         List<TeamPhaseAccess> accesses = new ArrayList<>();

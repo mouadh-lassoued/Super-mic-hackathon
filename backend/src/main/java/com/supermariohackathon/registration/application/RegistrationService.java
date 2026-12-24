@@ -91,7 +91,8 @@ public class RegistrationService {
         }
 
         List<TeamMember> teamMembers = members.stream()
-                .map(member -> new TeamMember(team.getId(), member.fullName(), member.email(), member.university()))
+                .map(member -> new TeamMember(
+                        team.getId(), member.fullName(), member.email(), member.university(), member.phone()))
                 .toList();
         try {
             teamMemberRepository.saveAllAndFlush(teamMembers);
@@ -140,7 +141,8 @@ public class RegistrationService {
             String university = memberRequest.university() == null || memberRequest.university().isBlank()
                     ? null
                     : memberRequest.university().trim();
-            members.add(new NormalizedMember(fullName, email, university));
+            String phone = memberRequest.phone().trim();
+            members.add(new NormalizedMember(fullName, email, university, phone));
         }
         return members;
     }
@@ -155,6 +157,6 @@ public class RegistrationService {
         throw new IllegalStateException("Unable to generate a unique verification code");
     }
 
-    private record NormalizedMember(String fullName, String email, String university) {
+    private record NormalizedMember(String fullName, String email, String university, String phone) {
     }
 }

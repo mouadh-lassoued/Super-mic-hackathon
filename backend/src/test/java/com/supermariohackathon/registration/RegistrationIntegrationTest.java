@@ -125,9 +125,9 @@ class RegistrationIntegrationTest {
                                 {
                                   "name": "  Team Mushroom  ",
                                   "members": [
-                                    {"fullName": "Mario Rossi", "email": "Mario@Example.com", "university": "Uni"},
-                                    {"fullName": "Luigi Bianchi", "email": "luigi@example.com"},
-                                    {"fullName": "Peach Moreau", "email": "peach@example.com", "university": "  "}
+                                    {"fullName": "Mario Rossi", "email": "Mario@Example.com", "university": "Uni", "phone": "+216 20 000 000"},
+                                    {"fullName": "Luigi Bianchi", "email": "luigi@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Peach Moreau", "email": "peach@example.com", "university": "  ", "phone": "+216 20 000 000"}
                                   ]
                                 }
                                 """))
@@ -185,8 +185,8 @@ class RegistrationIntegrationTest {
                                 {
                                   "name": "Too Small",
                                   "members": [
-                                    {"fullName": "Mario", "email": "mario@example.com"},
-                                    {"fullName": "Luigi", "email": "luigi@example.com"}
+                                    {"fullName": "Mario", "email": "mario@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Luigi", "email": "luigi@example.com", "phone": "+216 20 000 000"}
                                   ]
                                 }
                                 """))
@@ -199,12 +199,12 @@ class RegistrationIntegrationTest {
                                 {
                                   "name": "Too Large",
                                   "members": [
-                                    {"fullName": "One", "email": "one@example.com"},
-                                    {"fullName": "Two", "email": "two@example.com"},
-                                    {"fullName": "Three", "email": "three@example.com"},
-                                    {"fullName": "Four", "email": "four@example.com"},
-                                    {"fullName": "Five", "email": "five@example.com"},
-                                    {"fullName": "Six", "email": "six@example.com"}
+                                    {"fullName": "One", "email": "one@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Two", "email": "two@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Three", "email": "three@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Four", "email": "four@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Five", "email": "five@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Six", "email": "six@example.com", "phone": "+216 20 000 000"}
                                   ]
                                 }
                                 """))
@@ -220,9 +220,9 @@ class RegistrationIntegrationTest {
                                 {
                                   "name": "Invalid Email",
                                   "members": [
-                                    {"fullName": "Mario", "email": "not-an-email"},
-                                    {"fullName": "Luigi", "email": "luigi@example.com"},
-                                    {"fullName": "Peach", "email": "peach@example.com"}
+                                    {"fullName": "Mario", "email": "not-an-email", "phone": "+216 20 000 000"},
+                                    {"fullName": "Luigi", "email": "luigi@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Peach", "email": "peach@example.com", "phone": "+216 20 000 000"}
                                   ]
                                 }
                                 """))
@@ -333,9 +333,9 @@ class RegistrationIntegrationTest {
                                 {
                                   "name": "Rollback Team",
                                   "members": [
-                                    {"fullName": "Mario", "email": "mario@example.com"},
-                                    {"fullName": "Luigi", "email": "luigi@example.com"},
-                                    {"fullName": "Peach", "email": "peach@example.com"}
+                                    {"fullName": "Mario", "email": "mario@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Luigi", "email": "luigi@example.com", "phone": "+216 20 000 000"},
+                                    {"fullName": "Peach", "email": "peach@example.com", "phone": "+216 20 000 000"}
                                   ]
                                 }
                                 """))
@@ -393,9 +393,9 @@ class RegistrationIntegrationTest {
         RegisterTeamRequest request = new RegisterTeamRequest(
                 teamName,
                 List.of(
-                        new TeamMemberRequest("Member One", "same@example.com", null),
-                        new TeamMemberRequest("Member Two", slug + "-two@example.com", null),
-                        new TeamMemberRequest("Member Three", slug + "-three@example.com", null)));
+                        new TeamMemberRequest("Member One", "same@example.com", null, "+216 20 000 000"),
+                        new TeamMemberRequest("Member Two", slug + "-two@example.com", null, "+216 20 000 000"),
+                        new TeamMemberRequest("Member Three", slug + "-three@example.com", null, "+216 20 000 000")));
         try {
             return registrationService.register(request);
         } catch (ApiException exception) {
@@ -412,9 +412,9 @@ class RegistrationIntegrationTest {
                 {
                   "name": "%s",
                   "members": [
-                    {"fullName": "Member One", "email": "%s"},
-                    {"fullName": "Member Two", "email": "%s"},
-                    {"fullName": "Member Three", "email": "%s"}
+                    {"fullName": "Member One", "email": "%s", "phone": "+216 20 000 000"},
+                    {"fullName": "Member Two", "email": "%s", "phone": "+216 20 000 000"},
+                    {"fullName": "Member Three", "email": "%s", "phone": "+216 20 000 000"}
                   ]
                 }
                 """.formatted(teamName, firstEmail, secondEmail, thirdEmail);
