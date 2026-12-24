@@ -29,10 +29,12 @@ services:
     expose:
       - "8080"
     environment:
-      # Defaults target the Compose PostgreSQL; set DB_* in the root .env for RDS.
-      DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/${POSTGRES_DB:-super_mario_hackathon}}
-      DB_USERNAME: ${DB_USERNAME:-${POSTGRES_USER:-super_mario}}
-      DB_PASSWORD: ${DB_PASSWORD:-${POSTGRES_PASSWORD:-super_mario_dev}}
+      # Defaults target the Compose PostgreSQL. For RDS set API_DB_* in the root .env.
+      # (API_DB_* is separate from DB_* so a host-dev .env pointing at localhost
+      # cannot leak into the container, where localhost is the container itself.)
+      DB_URL: ${API_DB_URL:-jdbc:postgresql://postgres:5432/${POSTGRES_DB:-super_mario_hackathon}}
+      DB_USERNAME: ${API_DB_USERNAME:-${POSTGRES_USER:-super_mario}}
+      DB_PASSWORD: ${API_DB_PASSWORD:-${POSTGRES_PASSWORD:-super_mario_dev}}
       SERVER_PORT: "8080"
       FORWARD_HEADERS_STRATEGY: ${FORWARD_HEADERS_STRATEGY:-framework}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
